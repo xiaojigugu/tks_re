@@ -34,11 +34,14 @@ var _last_texture_path := ""
 var _trail: Array[Vector2] = []
 var _last_player_position := Vector2.ZERO
 var _moving := false
+var _ground_offset := 0.0
 
 func _ready() -> void:
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	z_index = 0
 	set_process(true)
+	queue_redraw()
 
 func configure(pet: Dictionary, sequence: FrameSequence) -> void:
 	var species := BeastCatalog.species(int(pet.get("species_id", -1)))
@@ -81,6 +84,7 @@ func _process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		hide()
 		return
+	_sync_grounding()
 	var player_position := _player.global_position
 	var moved := player_position.distance_to(_last_player_position)
 	_last_player_position = player_position
@@ -146,11 +150,43 @@ func _refresh_frame(force: bool) -> void:
 	if force or texture_path != _last_texture_path:
 		sprite.texture = Assets.load_texture(texture_path)
 		_last_texture_path = texture_path
-	sprite.position = Vector2(
-		float(frame.get("x_off", 0)),
-		float(frame.get("y_off", 0))
-	) * _sprite_scale
+	sprite.position.x = float(frame.get("x_off", 0)) * _sprite_scale
 	sprite.scale = Vector2.ONE * _sprite_scale
+	_sync_grounding()
+
+func _sync_grounding() -> void:
+	var ground_offset := _player_ground_offset()
+	var changed := not is_equal_approx(_ground_offset, ground_offset)
+	_ground_offset = ground_offset
+	if sprite.texture != null:
+		sprite.position.y = _ground_offset - sprite.texture.get_height() * _sprite_scale
+	if changed:
+		queue_redraw()
+
+func _player_ground_offset() -> float:
+	if _player == null or not is_instance_valid(_player) or _player.sprite == null:
+		return 0.0
+	var player_sprite := _player.sprite
+	if player_sprite.sprite_frames == null:
+		return 0.0
+	var animation := String(player_sprite.animation)
+	if not player_sprite.sprite_frames.has_animation(animation):
+		return 0.0
+	var frame_count := player_sprite.sprite_frames.get_frame_count(animation)
+	if frame_count <= 0:
+		return 0.0
+	var frame_index := clampi(player_sprite.frame, 0,
+		frame_count - 1)
+	var player_texture := player_sprite.sprite_frames.get_frame_texture(animation, frame_index)
+	if player_texture == null:
+		return 0.0
+	return player_sprite.position.y + player_sprite.offset.y + player_texture.get_height()
+
+func _draw() -> void:
+	# 跟随节点使用角色脚底坐标。补一枚小型地面阴影，让落点和角色一致。
+	draw_set_transform(Vector2(0, _ground_offset + 1.0), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2.ZERO, 10.0, Color(0.05, 0.04, 0.03, 0.32))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _calculate_sprite_scale(frames: Array, warpc_id: int) -> float:
 	var source_height := 0.0

@@ -1,6 +1,17 @@
 class_name GameMenuPartyPage
 extends GameMenuPage
 
+const PET_ACTION_RECTS := [
+	Rect2(162, 330, 105, 30), Rect2(278, 330, 105, 30),
+	Rect2(162, 370, 105, 30), Rect2(278, 370, 105, 30),
+]
+
+static func pet_action_at(pos: Vector2) -> int:
+	for index in PET_ACTION_RECTS.size():
+		if PET_ACTION_RECTS[index].has_point(pos):
+			return index
+	return -1
+
 func _draw() -> void:
 	if _state == null:
 		return
@@ -11,6 +22,9 @@ func _draw() -> void:
 
 func _draw_party() -> void:
 	_portrait_begin()
+	if _is_pet_selected():
+		_draw_pet_party_legacy()
+		return
 	if _state.team_tab == 0:
 		_panel(42, 365, 210, 15)
 		_panel(39, 210, 55, 15)
@@ -109,6 +123,9 @@ func _draw_party() -> void:
 
 func _draw_party_handpainted() -> void:
 	_portrait_begin()
+	if _is_pet_selected():
+		_draw_pet_party_handpainted()
+		return
 	_paint_page("队 伍", "同行录 · %s" % GameData.character_name(_member_id()),
 		"seal_party")
 	var labels := ["团 队", "记 事", "功 绩", "历 史"]
@@ -126,6 +143,68 @@ func _draw_party_handpainted() -> void:
 		_draw_journal_handpainted()
 	_paint_text("同行录 · %s" % GameData.character_name(_member_id()),
 		Vector2(153, 107), 10, HandpaintedUI.INK_SOFT, "body")
+
+func _draw_pet_party_handpainted() -> void:
+	var pet := _selected_pet()
+	var stats := PetRoster.stats(pet)
+	var species := BeastCatalog.species(int(pet.get("species_id", -1)))
+	_paint_page("队 伍", "灵兽管理 · %s" % _actor_name(), "seal_party")
+	_paint_card(Rect2(145, 100, 480, 340))
+	_paint_text("灵兽管理", Vector2(164, 126), 15, HandpaintedUI.INK, "title", true)
+	_paint_portrait(_portrait_frame(int(species.get("warpc_id", -1))), Rect2(166, 151, 88, 88))
+	_paint_text(String(pet.get("display_name", "灵兽")), Vector2(270, 162), 17,
+		HandpaintedUI.INK, "title", true)
+	_paint_text("%s  ·  Lv.%d" % [String(species.get("name", "灵兽")), int(pet.get("level", 1))],
+		Vector2(270, 184), 10, HandpaintedUI.CINNABAR, "body")
+	_paint_text("生命 %d/%d" % [int(pet.get("hp", 0)), int(stats.get("max_hp", 1))],
+		Vector2(270, 208), 10, HandpaintedUI.JADE, "number")
+	_paint_meter(Rect2(270, 216, 175, 6), float(int(pet.get("hp", 0))) / float(maxi(1, int(stats.get("max_hp", 1)))), HandpaintedUI.JADE)
+	_paint_text("内力 %d/%d" % [int(pet.get("mp", 0)), int(stats.get("max_mp", 0))],
+		Vector2(270, 234), 10, Color("#668C91"), "number")
+	_paint_meter(Rect2(270, 242, 175, 6), float(int(pet.get("mp", 0))) / float(maxi(1, int(stats.get("max_mp", 1)))), Color("#668C91"))
+	_paint_text("攻 %d  防 %d  速 %d  移 %d" % [
+		int(stats.get("atk", 0)), int(stats.get("def", 0)),
+		int(stats.get("spd", 0)), int(stats.get("mov", 0))],
+		Vector2(166, 282), 11, HandpaintedUI.INK_SOFT, "number")
+	var upgrade_cost := GameState.pet_upgrade_cost(int(pet.get("pet_uid", -1)))
+	var upgrade_label := "已满" if upgrade_cost < 0 else "升级 · %d 兽元" % upgrade_cost
+	var labels_by_action := [
+		"取消跟随" if int(pet.get("pet_uid", -1)) == GameState.active_pet_uid else "设为跟随",
+		upgrade_label,
+		"放生", "治疗",
+	]
+	for index in PET_ACTION_RECTS.size():
+		var rect: Rect2 = PET_ACTION_RECTS[index]
+		var selected := index == _state.pet_action_index
+		_paint_paper_button(rect, labels_by_action[index], selected, 10)
+	_paint_card(Rect2(466, 116, 145, 282))
+	_paint_section_label("已收服", Vector2(480, 138), 72)
+	for index in GameState.pets.size():
+		var entry: Dictionary = GameState.pets[index]
+		var y := 164.0 + 58.0 * index
+		var active := int(entry.get("pet_uid", -1)) == GameState.active_pet_uid
+		_paint_row_text(String(entry.get("display_name", "灵兽")), 480, y, 10,
+			HandpaintedUI.CINNABAR if active else HandpaintedUI.INK, "title", index == _state.pet_index)
+		_paint_row_text("Lv.%d%s" % [int(entry.get("level", 1)), " · 跟随" if active else ""],
+			480, y + 19, 9, HandpaintedUI.INK_SOFT, "number")
+	_paint_text("灵兽数 %d/%d" % [GameState.pets.size(), PetRoster.MAX_PETS],
+		Vector2(480, 356), 9, HandpaintedUI.INK_SOFT, "body")
+
+func _draw_pet_party_legacy() -> void:
+	var pet := _selected_pet()
+	var stats := PetRoster.stats(pet)
+	var species := BeastCatalog.species(int(pet.get("species_id", -1)))
+	_text("灵兽管理 · %s" % _actor_name(), 230, 100, 16)
+	_text("%s  Lv.%d" % [String(species.get("name", "灵兽")), int(pet.get("level", 1))], 230, 132, 16)
+	_text("生命 %d/%d" % [int(pet.get("hp", 0)), int(stats.get("max_hp", 1))], 230, 162, 16)
+	_text("内力 %d/%d" % [int(pet.get("mp", 0)), int(stats.get("max_mp", 0))], 230, 190, 16)
+	_text("攻 %d  防 %d  速 %d  移 %d" % [int(stats.get("atk", 0)), int(stats.get("def", 0)), int(stats.get("spd", 0)), int(stats.get("mov", 0))], 230, 220, 16)
+	var labels := ["取消跟随" if int(pet.get("pet_uid", -1)) == GameState.active_pet_uid else "设为跟随", "升级", "放生", "治疗"]
+	for index in PET_ACTION_RECTS.size():
+		var rect: Rect2 = PET_ACTION_RECTS[index]
+		draw_rect(rect, Color("#637869") if index == _state.pet_action_index else Color("#c9b99b"))
+		draw_rect(rect, Color("#655b4c"), false, 1.0)
+		_text(labels[index], rect.position.x + 12, rect.position.y + 7, 16, 10)
 
 func _draw_team_handpainted() -> void:
 	var members := _team_members()

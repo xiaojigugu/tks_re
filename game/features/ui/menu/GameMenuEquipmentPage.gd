@@ -4,10 +4,70 @@ extends GameMenuPage
 func _draw() -> void:
 	if _state == null:
 		return
+	if _is_pet_selected():
+		_draw_pet_equipment()
+		return
 	if _sprites != null and _sprites.handpainted != null:
 		_draw_equip_handpainted()
 	else:
 		_draw_equip()
+
+func _draw_pet_equipment() -> void:
+	_portrait_begin()
+	var pet := _selected_pet()
+	var equipment: Dictionary = pet.get("equipment", {})
+	_state.equip_slot = clampi(_state.equip_slot, 0, 2)
+	var rows := _equip_candidates([2, 3, 4][_state.equip_slot])
+	_state.equip_row = clampi(_state.equip_row, 0, maxi(0, rows.size() - 1))
+	_state.equip_scroll = 0
+	if _sprites != null and _sprites.handpainted != null:
+		_paint_page("装 备", "灵兽 · %s" % _actor_name(), "seal_party")
+		for i in 3:
+			var rect := Rect2(230 + 61 * i, 51, 56, 24)
+			_paint_asset("cat_tab_selected" if _state.equip_slot == i else "cat_tab_%d" % i, rect)
+			_paint_centered_text(["护 腕", "护 甲", "项 圈"][i], rect.position + rect.size * 0.5, 10,
+				HandpaintedUI.GOLD_BRIGHT if _state.equip_slot == i else HandpaintedUI.INK, "body")
+		_paint_card(Rect2(218, 83, 247, 365))
+		for row in mini(12, rows.size()):
+			var item_id := int(rows[row])
+			var row_y := 90.0 + row * 31.0
+			var selected := row == _state.equip_row
+			if selected:
+				_paint_asset("brush_selected_row", Rect2(221, row_y - 12, 240, 26), Color(1, 1, 1, 0.82))
+			_paint_row_text(String(PetEquipment.item(item_id).get("name", GameData.item_name(item_id))), 264, row_y + 1, 11, HandpaintedUI.INK, "title", selected)
+		_paint_card(Rect2(468, 83, 158, 365))
+		_paint_section_label("当前装备", Vector2(480, 104), 72)
+		for i in 3:
+			var y := 133.0 + 39.0 * i
+			var item_id := int(equipment.get(String(PetEquipment.SLOTS[i]), -1))
+			_paint_row_text(["护腕", "护甲", "项圈"][i], 480, y, 10, HandpaintedUI.CINNABAR, "title")
+			_paint_row_text(String(PetEquipment.item(item_id).get("name", "未装备")), 530, y, 10, HandpaintedUI.INK_SOFT, "body")
+		if _state.detail_item >= 0:
+			var detail := PetEquipment.item(_state.detail_item)
+			if not detail.is_empty():
+				_paint_text(String(detail.get("name", "")), Vector2(480, 280), 13, HandpaintedUI.INK, "title", true)
+				_paint_wrapped(PetEquipment.description_text(_state.detail_item), Vector2(480, 304), 136, 10, HandpaintedUI.INK_SOFT, "body", 8)
+		return
+	_panel(38, 465, 64, 15)
+	_panel(35, 478, 55, 12)
+	_text("装备 · %s" % _actor_name(), 153, 80, 16, 18)
+	_draw_category_tabs(["护腕", "护甲", "项圈"], _state.equip_slot, 230, 51,
+		_state.hover_equip_tab)
+	for i in 3:
+		var item_id := int(equipment.get(String(PetEquipment.SLOTS[i]), -1))
+		_blit(62 + i * 2, 483, 60 + 39 * i)
+		_text(String(PetEquipment.item(item_id).get("name", "空")), 512, 60 + 39 * i, 16, 14)
+	for row in mini(12, rows.size()):
+		var item_id := int(rows[row])
+		var selected := row == _state.equip_row
+		var y := 85.0 + 31.0 * row
+		if selected:
+			_blit(82, 261, y - 2, 15.0 / 32.0)
+		_text(String(PetEquipment.item(item_id).get("name", GameData.item_name(item_id))), 265, y, 2 if selected else 16)
+	if _state.detail_item >= 0:
+		_text(String(PetEquipment.item(_state.detail_item).get("name", "")), 486, 236, 16, 14)
+		MenuFont.draw_wrapped(self, PetEquipment.description_text(_state.detail_item), 486, 260, 140, 16,
+			MenuFont.palette(16), 420)
 
 func _draw_equip() -> void:
 	_portrait_begin()
@@ -159,3 +219,12 @@ func _draw_equip_handpainted() -> void:
 			draw_circle(Vector2(602, row_center_y), 3.0, HandpaintedUI.JADE)
 		elif delta < 0:
 			draw_circle(Vector2(602, row_center_y), 3.0, HandpaintedUI.CINNABAR)
+	if _state.detail_item >= 0 and rows.has(_state.detail_item):
+		_paint_nine("menu_detail_note", Rect2(468, 230, 158, 218), 38)
+		_paint_text(GameData.item_name(_state.detail_item), Vector2(480, 252), 13,
+			HandpaintedUI.INK, "title", true)
+		_paint_wrapped(GameData.item_description(_state.detail_item),
+			Vector2(480, 280), 134, 10, HandpaintedUI.INK_SOFT, "body", 10)
+		var extra := GameData.item_extra_description(_state.detail_item)
+		if not extra.strip_edges().is_empty():
+			_paint_text(extra, Vector2(480, 420), 9, HandpaintedUI.CINNABAR, "body")

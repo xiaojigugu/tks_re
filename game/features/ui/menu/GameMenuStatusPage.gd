@@ -4,10 +4,48 @@ extends GameMenuPage
 func _draw() -> void:
 	if _state == null:
 		return
+	if _is_pet_selected():
+		_draw_pet_status()
+		return
 	if _sprites != null and _sprites.handpainted != null:
 		_draw_status_handpainted()
 	else:
 		_draw_status()
+
+func _draw_pet_status() -> void:
+	_portrait_begin()
+	var pet := _selected_pet()
+	var stats := PetRoster.stats(pet)
+	var species := BeastCatalog.species(int(pet.get("species_id", -1)))
+	if _sprites != null and _sprites.handpainted != null:
+		_paint_page("状 态", "灵兽 · %s" % String(pet.get("display_name", "灵兽")), "seal_party")
+		_paint_card(Rect2(150, 116, 474, 112))
+		_paint_portrait(_portrait_frame(int(species.get("warpc_id", -1))), Rect2(162, 128, 70, 70))
+		_paint_text(String(pet.get("display_name", "灵兽")), Vector2(250, 145), 18,
+			HandpaintedUI.INK, "title", true)
+		_paint_text("%s  ·  Lv.%d" % [String(species.get("name", "灵兽")), int(pet.get("level", 1))],
+			Vector2(250, 163), 10, HandpaintedUI.CINNABAR, "body")
+		_paint_text("生命 %d/%d" % [int(pet.get("hp", 0)), int(stats.get("max_hp", 1))],
+			Vector2(250, 182), 10, HandpaintedUI.JADE, "number")
+		_paint_meter(Rect2(250, 190, 210, 6), float(int(pet.get("hp", 0))) / float(maxi(1, int(stats.get("max_hp", 1)))), HandpaintedUI.JADE)
+		_paint_text("内力 %d/%d" % [int(pet.get("mp", 0)), int(stats.get("max_mp", 0))],
+			Vector2(250, 210), 10, Color("#668C91"), "number")
+		_paint_card(Rect2(150, 240, 474, 208))
+		_paint_section_label("战斗属性", Vector2(166, 260), 85)
+		var rows := [["攻击", "atk"], ["防御", "def"], ["命中", "hit"], ["速度", "spd"], ["移动", "mov"]]
+		for i in rows.size():
+			var column := i % 2
+			var row := int(i / 2)
+			var x := 170.0 + 210.0 * column
+			var y := 291.0 + 36.0 * row
+			_paint_text(String(rows[i][0]), Vector2(x, y), 12, HandpaintedUI.INK_SOFT, "body")
+			_paint_text("%d" % int(stats.get(rows[i][1], 0)), Vector2(x + 106, y), 13, HandpaintedUI.INK, "number")
+		return
+	_paint_page("状态", "灵兽 · %s" % String(pet.get("display_name", "灵兽")), "seal_party")
+	_text("等级 %d" % int(pet.get("level", 1)), 220, 80, 16)
+	_text("生命 %d/%d" % [int(pet.get("hp", 0)), int(stats.get("max_hp", 1))], 220, 110, 16)
+	_text("内力 %d/%d" % [int(pet.get("mp", 0)), int(stats.get("max_mp", 0))], 220, 135, 16)
+	_text("攻 %d  防 %d  命中 %d  速 %d  移 %d" % [int(stats.get("atk", 0)), int(stats.get("def", 0)), int(stats.get("hit", 0)), int(stats.get("spd", 0)), int(stats.get("mov", 0))], 220, 180, 16)
 
 func _draw_status() -> void:
 	_portrait_begin()

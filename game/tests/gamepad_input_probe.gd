@@ -129,13 +129,13 @@ func _test_save_and_system_nav() -> void:
 	_check(menu._save_focus == 1 and menu._state.hover == GameMenuSavePage.cancel_rect(1).get_center(),
 		"D-pad right selects the cancel button")
 	await _tap_button(JOY_BUTTON_B)
-	_check(menu.visible and menu._save_mode == 0 and menu._page == 6,
+	_check(menu.visible and menu._save_mode == 0 and menu._page == 5,
 		"B leaves the save page back to the system page")
 	await _tap_button(JOY_BUTTON_B)
 	_check(not menu.visible, "a second B closes the menu")
 	menu.open("system")
 	await get_tree().process_frame
-	_check(menu._page == 6 and menu._system_row == 0, "system page opens on the BGM row")
+	_check(menu._page == 5 and menu._system_row == 0, "system page opens on the BGM row")
 	await _tap_button(JOY_BUTTON_DPAD_DOWN)
 	_check(menu._system_row == 1, "D-pad down moves to the SFX row")
 	var volume := int(GameState.get_var(2))

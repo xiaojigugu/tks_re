@@ -12,13 +12,14 @@ func _draw() -> void:
 		return
 	if _sprites != null and _sprites.handpainted != null:
 		_draw_handpainted_tabs()
-		_draw_handpainted_roster(_state.party_index)
+		_draw_handpainted_roster(_state.pet_index if _state.selected_is_pet else _state.party_index,
+			Callable(), _state.selected_is_pet)
 	else:
 		_draw_tabs()
 		_draw_roster()
 
 func _draw_handpainted_tabs() -> void:
-	var labels := ["状 态", "技 能", "物 品", "装 备", "队 伍", "宠 物", "系 统"]
+	var labels := ["状 态", "技 能", "物 品", "装 备", "队 伍", "系 统"]
 	for index in labels.size():
 		var selected := _state.page == index
 		var rect := Rect2(TAB_X + TAB_STEP * index, TAB_Y,
@@ -31,7 +32,7 @@ func _draw_handpainted_tabs() -> void:
 			"title")
 
 func _draw_tabs() -> void:
-	var labels := ["狀態", "技能", "物品", "裝備", "隊伍", "寵物", "系統"]
+	var labels := ["狀態", "技能", "物品", "裝備", "隊伍", "系統"]
 	for j in labels.size():
 		var selected := _state.page == j
 		var rect := Rect2(TAB_X + TAB_STEP * j, TAB_Y, TAB_WIDTH, TAB_HEIGHT)
@@ -53,27 +54,33 @@ func _draw_roster() -> void:
 		var character := GameState.character(member_id)
 		var name := GameData.character_name(member_id)
 		var hp := int(character.get("hp", 0))
-		var max_hp := maxi(1, int(character.get("max_hp", 1)))
 		var mp := int(character.get("mp", 0))
-		var max_mp := maxi(1, int(character.get("max_mp", 1)))
-		var hp_color := _hpmp_color(hp, max_hp)
-		var mp_color := _hpmp_color(mp, max_mp)
-		var y := 79 * row
-		var portrait := _portrait_frame(member_id)
-		if row == _state.party_index:
-			_blit(0, 7, y + 3)
-			_blit(row + 1, 208, 42)
-			_text(name, 80, y + 4, 19, 24, true)
-			_text("生命", 80, y + 27, 20, 24, true)
-			_text("内力", 80, y + 50, 21, 24, true)
-			_text(str(hp), 128, y + 27, hp_color, 24, true)
-			_text(str(mp), 128, y + 50, mp_color, 24, true)
-			_portrait_blit(portrait, 7, y + 4)
-		else:
-			_text(name, 76, y + 8, 16)
-			_text("生命", 80, y + 27, 16)
-			_text("内力", 80, y + 50, 16)
-			_text(str(hp), 128, y + 27, hp_color)
-			_text(str(mp), 128, y + 50, mp_color)
-			_blit(0, 3, y + 7, 10.0 / 32.0)
-			_portrait_blit(portrait, 3, y + 8, 15.0 / 32.0)
+		var selected := not _state.selected_is_pet and row == _state.party_index
+		var y := 40.0 + 52.0 * row
+		var portrait := _mu(_portrait_frame(member_id))
+		if selected:
+			draw_rect(Rect2(3, y - 2, 129, 48), Color("#d9c78f", 0.48))
+		if portrait != null:
+			draw_texture_rect(portrait, Rect2(7, y, 38, 38), false,
+				Color.WHITE if selected else Color(0.72, 0.72, 0.72, 1.0))
+		_text(name, 50, y + 1, 19 if selected else 16, 14)
+		_text("生 %d  内 %d" % [hp, mp], 50, y + 22,
+			16 if selected else 1, 11)
+
+	_text("灵 兽", 8, 357, 19, 14)
+	for row in mini(GameState.pets.size(), PetRoster.MAX_PETS):
+		var pet: Dictionary = GameState.pets[row]
+		var y := 378.0 + 27.0 * row
+		var selected := _state.selected_is_pet and row == _state.pet_index
+		if selected:
+			draw_rect(Rect2(3, y - 1, 129, 25), Color("#d9c78f", 0.48))
+		var species := BeastCatalog.species(int(pet.get("species_id", -1)))
+		var portrait := _mu(_portrait_frame(int(species.get("warpc_id", -1))))
+		if portrait != null:
+			draw_texture_rect(portrait, Rect2(8, y, 22, 22), false,
+				Color.WHITE if selected else Color(0.72, 0.72, 0.72, 1.0))
+		var active := int(pet.get("pet_uid", -1)) == GameState.active_pet_uid
+		_text(String(pet.get("display_name", "灵兽")), 36, y + 2,
+			19 if selected else 16, 11)
+		_text("跟随" if active else "Lv.%d" % int(pet.get("level", 1)),
+			94, y + 3, 2 if active else 16, 9)

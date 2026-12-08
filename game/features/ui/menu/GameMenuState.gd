@@ -4,6 +4,7 @@ extends RefCounted
 
 var page := 0
 var party_index := 0
+var selected_is_pet := false
 var skill_category := 0
 var skill_focus := -1
 var skill_row := 0
@@ -16,10 +17,7 @@ var equip_row := 0
 var equip_scroll := 0
 var team_tab := 0
 var pet_index := 0
-var pet_action_focus := 0
 var pet_action_index := 0
-var pet_skill_row := 0
-var pet_equipment_slot := 0
 var pet_item_target_uid := -1
 var journal_page := 0
 var journal_scroll := 0

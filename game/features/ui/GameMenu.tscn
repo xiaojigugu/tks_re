@@ -8,7 +8,6 @@
 [ext_resource type="PackedScene" path="res://features/ui/menu/GameMenuEquipmentPage.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://features/ui/menu/GameMenuPartyPage.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://features/ui/menu/GameMenuSystemPage.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://features/ui/menu/GameMenuPetPage.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://features/ui/menu/GameMenuSavePage.tscn" id="9"]
 [ext_resource type="Script" path="res://features/ui/menu/GameMenuTravelPage.gd" id="10"]
 [ext_resource type="Script" path="res://features/ui/menu/GameMenuConfirmationPage.gd" id="11"]
@@ -64,8 +63,6 @@ mouse_filter = 2
 [node name="Equipment" parent="Canvas/Pages" instance=ExtResource("6")]
 
 [node name="Party" parent="Canvas/Pages" instance=ExtResource("7")]
-
-[node name="Pets" parent="Canvas/Pages" instance=ExtResource("12")]
 
 [node name="System" parent="Canvas/Pages" instance=ExtResource("8")]
 

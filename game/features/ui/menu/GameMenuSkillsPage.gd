@@ -17,10 +17,64 @@ const WEATHER_ELEMENT_COLORS: Dictionary = {
 func _draw() -> void:
 	if _state == null:
 		return
+	if _is_pet_selected():
+		_draw_pet_skills()
+		return
 	if _sprites != null and _sprites.handpainted != null:
 		_draw_skills_handpainted()
 	else:
 		_draw_skills()
+
+func _draw_pet_skills() -> void:
+	_portrait_begin()
+	var pet := _selected_pet()
+	var options := PetSkills.options_for_species(int(pet.get("species_id", -1)))
+	var learned: Array = pet.get("learned_skills", [])
+	_state.skill_row = clampi(_state.skill_row, 0, maxi(0, options.size() - 1))
+	_state.skill_scroll = 0
+	if _sprites != null and _sprites.handpainted != null:
+		_paint_page("技 能", "灵兽 · %s" % _actor_name(), "seal_party")
+		_paint_text("兽元 %d" % GameState.get_counter(GameState.COUNTER_BEASTS),
+			Vector2(360, 83), 11, HandpaintedUI.CINNABAR, "number")
+		_paint_card(Rect2(151, 142, 280, 306))
+		for row in options.size():
+			var skill_id := int(options[row])
+			var skill: Dictionary = PetSkills.get_skill(skill_id)
+			var cost := GameState.pet_skill_learn_cost(int(pet.get("pet_uid", -1)), skill_id)
+			var selected := row == _state.skill_row
+			var row_y := 157.0 + 31.0 * row
+			if selected:
+				_paint_asset("brush_selected_row", Rect2(152, row_y - 13, 268, 26), Color(1, 1, 1, 0.82))
+			_paint_row_text(String(skill.get("name", "")), 170, row_y, 12, HandpaintedUI.INK, "title", selected)
+			_paint_row_text("已学" if learned.has(skill_id) else ("%d 兽元" % maxi(0, cost)),
+				330, row_y, 10, HandpaintedUI.JADE if learned.has(skill_id) else HandpaintedUI.CINNABAR, "number", selected)
+		_paint_card(Rect2(438, 58, 188, 390))
+		_paint_section_label("灵兽技能", Vector2(451, 78), 86)
+		if options.is_empty():
+			_paint_text("尚无可学技能", Vector2(451, 112), 11, HandpaintedUI.INK_SOFT, "body")
+		else:
+			var skill_id := int(options[_state.skill_row])
+			var skill := PetSkills.get_skill(skill_id)
+			_paint_text(String(skill.get("name", "")), Vector2(451, 112), 14, HandpaintedUI.INK, "title", true)
+			_paint_wrapped(String(skill.get("description", "选择技能可学习")), Vector2(451, 140), 160, 10, HandpaintedUI.INK_SOFT, "body", 8)
+			_paint_text("已学技能", Vector2(451, 286), 10, HandpaintedUI.CINNABAR, "title")
+			var learned_names: PackedStringArray = []
+			for learned_id in learned:
+				learned_names.append(String(PetSkills.get_skill(int(learned_id)).get("name", "")))
+			_paint_wrapped("、".join(learned_names), Vector2(451, 306), 160, 10, HandpaintedUI.INK_SOFT, "body", 5)
+		return
+	_panel(12, 220, 139, 15)
+	_panel(13, 452, 303, 15)
+	_text("技能 · %s" % _actor_name(), 153, 80, 16, 18)
+	for row in options.size():
+		var skill_id := int(options[row])
+		var skill: Dictionary = PetSkills.get_skill(skill_id)
+		var cost := GameState.pet_skill_learn_cost(int(pet.get("pet_uid", -1)), skill_id)
+		var y := 145.0 + 31.0 * row
+		if row == _state.skill_row:
+			_blit(80, 228, y - 2, 15.0 / 32.0)
+		_text(String(skill.get("name", "")), 240, y, 2 if row == _state.skill_row else 16)
+		_text("已学" if learned.has(skill_id) else "%d 兽元" % maxi(0, cost), 390, y, 16, 12)
 
 func _draw_skills() -> void:
 	_portrait_begin()
@@ -126,7 +180,7 @@ func _draw_skills_handpainted() -> void:
 	if _state.skill_row >= _state.skill_scroll + 10:
 		_state.skill_scroll = _state.skill_row - 9
 
-	_paint_page("技 能", "技能 · %s" % GameData.character_name(_member_id()),
+	_paint_page("技 能", "技能 · %s" % _actor_name(),
 		"seal_party")
 	_paint_text("技能点", Vector2(360, 83), 10,
 		HandpaintedUI.INK_SOFT, "body")

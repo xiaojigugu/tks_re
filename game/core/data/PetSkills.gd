@@ -197,6 +197,13 @@ static func universal_skill_ids() -> Array[int]:
 		result.append(int(skill_id))
 	return result
 
+static func options_for_species(species_id: int) -> Array[int]:
+	var options := universal_skill_ids()
+	var exclusive_skill := exclusive_skill_for_species(species_id)
+	if exclusive_skill >= 0:
+		options.append(exclusive_skill)
+	return options
+
 static func exclusive_skill_for_species(species_id: int) -> int:
 	return int(EXCLUSIVE_BY_SPECIES.get(species_id, -1))
 

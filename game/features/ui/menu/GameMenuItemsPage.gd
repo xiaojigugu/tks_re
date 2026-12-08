@@ -4,10 +4,20 @@ extends GameMenuPage
 func _draw() -> void:
 	if _state == null:
 		return
+	if _is_pet_selected():
+		_draw_items_for_pet()
+		return
 	if _sprites != null and _sprites.handpainted != null:
 		_draw_items_handpainted()
 	else:
 		_draw_items_legacy()
+
+func _draw_items_for_pet() -> void:
+	if _sprites != null and _sprites.handpainted != null:
+		_draw_items_handpainted()
+		return
+	_draw_items_legacy()
+	_text("治疗对象：%s" % _actor_name(), 478, 88, 2)
 
 func _draw_items_legacy() -> void:
 	_blit(25, 221, 48)
@@ -16,8 +26,9 @@ func _draw_items_legacy() -> void:
 	_blit(206, 450, 430)
 	_draw_category_tabs(["藥品", "道具", "武器", "防具", "飾品", "特殊"],
 		_state.item_category, 229, 53)
-	if _state.pet_item_target_uid >= 0:
-		var target_pet := GameState.pet_by_uid(_state.pet_item_target_uid)
+	if _is_pet_selected() or _state.pet_item_target_uid >= 0:
+		var target_pet := _selected_pet() if _is_pet_selected() \
+			else GameState.pet_by_uid(_state.pet_item_target_uid)
 		if not target_pet.is_empty():
 			_text("治療對象：%s" % String(target_pet.get("display_name", "宠物")),
 				478, 88, 2)
@@ -122,8 +133,9 @@ func _draw_items_handpainted() -> void:
 func _draw_handpainted_item_note(item_id: int) -> void:
 	_paint_nine("menu_detail_note", Rect2(479, 117, 147, 257), 38)
 	if item_id < 0:
-		if _state.pet_item_target_uid >= 0:
-			var target_pet := GameState.pet_by_uid(_state.pet_item_target_uid)
+		if _is_pet_selected() or _state.pet_item_target_uid >= 0:
+			var target_pet := _selected_pet() if _is_pet_selected() \
+				else GameState.pet_by_uid(_state.pet_item_target_uid)
 			if not target_pet.is_empty():
 				_paint_text("治疗对象", Vector2(491, 145), 13,
 					HandpaintedUI.CINNABAR, "title")

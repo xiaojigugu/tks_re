@@ -147,6 +147,25 @@ func _ready() -> void:
 		await get_tree().process_frame
 		_check("map_binds_active_pet_follower", map.pet_follower != null)
 		_check("map_follower_uses_current_player", map.pet_follower == null or map.pet_follower.get("_player") == map.player)
+		if map.pet_follower != null and map.player != null:
+			var player_texture := map.player.sprite.sprite_frames.get_frame_texture(
+				map.player.sprite.animation, map.player.sprite.frame)
+			var ground_offset := map.player.sprite.position.y \
+				+ map.player.sprite.offset.y + player_texture.get_height()
+			_check("follower_ground_matches_current_player_frame",
+				is_equal_approx(map.pet_follower.get("_ground_offset"), ground_offset))
+			var pet_bottom := map.pet_follower.sprite.position.y \
+				+ map.pet_follower.sprite.texture.get_height() \
+				* map.pet_follower.sprite.scale.y
+			_check("follower_sprite_bottom_touches_ground",
+				is_equal_approx(pet_bottom, ground_offset))
+			var player_offset := map.player.sprite.offset
+			map.player.sprite.offset.y += 4.0
+			map.pet_follower._process(0.0)
+			_check("follower_tracks_player_frame_ground_change",
+				is_equal_approx(map.pet_follower.get("_ground_offset"), ground_offset + 4.0))
+			map.player.sprite.offset = player_offset
+			map.pet_follower._process(0.0)
 		var alternate_player := MAP_ENTITY_SCENE.instantiate() as EntityRoot
 		alternate_player.entity_id = 5999
 		alternate_player.entity_type = 200

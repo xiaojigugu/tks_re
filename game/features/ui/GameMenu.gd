@@ -9,7 +9,7 @@ signal member_dismissed(member_id: int)
 signal scene_change_requested(scene_id: int, x: int, y: int, direction: int)
 signal travel_denied
 
-const PAGE_KEYS := ["status", "skills", "items", "equip", "party", "pets", "system"]
+const PAGE_KEYS := ["status", "skills", "items", "equip", "party", "system"]
 const CONFIRMATION_PAGE := preload("res://features/ui/menu/GameMenuConfirmationPage.gd")
 const PAN_SCROLL_STEP := 0.35
 const TOP_TAB_X := 192.0
@@ -156,12 +156,16 @@ func open(page: String = "") -> void:
 	_travel_view.hide()
 	if not page.is_empty():
 		if page == "save":
-			_page = 6
+			_page = 5
 			_save_mode = 2
 		elif page == "load":
 			_save_mode = 1
 			_save_page = 0
 			_return_to_title_on_load_cancel = true
+		elif page == "pets":
+			_page = 0
+			_state.selected_is_pet = not GameState.pets.is_empty()
+			_team_tab = 0
 		else:
 			var index := PAGE_KEYS.find(page)
 			if index >= 0:
@@ -171,6 +175,8 @@ func open(page: String = "") -> void:
 	else:
 		_party_index = clampi(_party_index, 0, GameState.party.size() - 1)
 	_state.pet_index = clampi(_state.pet_index, 0, maxi(0, GameState.pets.size() - 1))
+	if GameState.pets.is_empty():
+		_state.selected_is_pet = false
 	_skill_focus = 0 if _page == 1 else -1
 	if _page == 1:
 		_skill_category = 0
@@ -191,7 +197,7 @@ func open(page: String = "") -> void:
 	if _save_mode > 0:
 		_sync_save_hover()
 		_refresh_pages()
-	elif _page == 6:
+	elif _page == 5:
 		_sync_system_hover()
 		_refresh_pages()
 
@@ -249,6 +255,12 @@ func _cancel_save_page() -> void:
 
 func _member_id() -> int:
 	return _data.member_id()
+
+func _is_pet_selected() -> bool:
+	return _state.selected_is_pet and not _selected_pet().is_empty()
+
+func _actor_name() -> String:
+	return _data.actor_name()
 
 func _character() -> Dictionary:
 	return _data.character()
@@ -364,6 +376,26 @@ func _handle_right_click(pos: Vector2) -> void:
 		close()
 		return
 	if _page == 3:
+		if _is_pet_selected():
+			var pet_slot := _equipment_slot_at(pos)
+			if pet_slot >= 0 and pet_slot < PetEquipment.SLOTS.size():
+				var pet := _selected_pet()
+				if not pet.is_empty() and GameState.unequip_pet_item(
+						int(pet["pet_uid"]), String(PetEquipment.SLOTS[pet_slot])):
+					Audio.play_sfx(EQUIP_CONFIRM_SFX)
+					_refresh_pages()
+				return
+			var pet_row := _row_at(pos)
+			var pet_item_id := _row_item(pet_row)
+			if pet_item_id >= 0:
+				_equip_detail_held = true
+				_detail_item = pet_item_id
+				_refresh_pages()
+				return
+			if pet_row >= 0:
+				return
+			close()
+			return
 		var slot := _equipment_slot_at(pos)
 		if slot >= 0:
 			_clear_detail()
@@ -377,15 +409,6 @@ func _handle_right_click(pos: Vector2) -> void:
 			_equip_detail_held = true
 			_detail_item = item_id
 			_refresh_pages()
-			return
-	if _page == 5:
-		var equipment_slot := GameMenuPetPage.equipment_unequip_at(pos)
-		if equipment_slot >= 0:
-			var pet := _selected_pet()
-			if not pet.is_empty() and GameState.unequip_pet_item(
-					int(pet["pet_uid"]), String(PetEquipment.SLOTS[equipment_slot])):
-				Audio.play_sfx(EQUIP_CONFIRM_SFX)
-				_refresh_pages()
 			return
 	if _page == 2 or _page == 3:
 		var row := _row_at(pos)
@@ -466,12 +489,36 @@ func _tab_at(pos: Vector2) -> int:
 	return -1
 
 func _roster_at(pos: Vector2) -> int:
-	if pos.x > 205:
+	if pos.x < 8.0 or pos.x > 127.0:
 		return -1
-	var row := int((pos.y - 3) / 79)
-	if row < 0 or row >= mini(6, GameState.party.size()):
+	var top := GameMenuPage.ROSTER_CHAR_TOP
+	var step := GameMenuPage.ROSTER_CHAR_STEP
+	var row_height := 30.0
+	if _sprites.handpainted == null:
+		top = 40.0
+		step = 52.0
+		row_height = 46.0
+	for row in mini(GameState.party.size(), 6):
+		var rect := Rect2(10, top + row * step,
+			114, row_height)
+		if rect.has_point(pos):
+			return row
+	return -1
+
+func _pet_roster_at(pos: Vector2) -> int:
+	if pos.x < 8.0 or pos.x > 127.0:
 		return -1
-	return row
+	var top := GameMenuPage.ROSTER_PET_TOP
+	var step := GameMenuPage.ROSTER_PET_STEP
+	if _sprites.handpainted == null:
+		top = 378.0
+		step = 27.0
+	for row in mini(GameState.pets.size(), PetRoster.MAX_PETS):
+		var rect := Rect2(10, top + row * step,
+			114, 27)
+		if rect.has_point(pos):
+			return row
+	return -1
 
 func _skill_slot_at(pos: Vector2) -> int:
 	if pos.x < 440 or pos.x > 620 or pos.y < 65:
@@ -485,8 +532,14 @@ func _equipment_slot_at(pos: Vector2) -> int:
 	# 420844：四个装备槽的有效区域为 y=57..87 + 39*slot。
 	if pos.x < 480 or pos.x > 630 or pos.y < 57:
 		return -1
-	var slot := int((pos.y - 57) / 39)
-	if slot >= 4 or pos.y > 87 + 39 * slot:
+	var top := 57.0
+	if _is_pet_selected() and _sprites != null and _sprites.handpainted != null:
+		top = 118.0
+	if pos.y < top:
+		return -1
+	var slot := int((pos.y - top) / 39)
+	var slot_count := PetEquipment.SLOTS.size() if _is_pet_selected() else 4
+	if slot >= slot_count or pos.y > top + 30 + 39 * slot:
 		return -1
 	return slot
 
@@ -608,7 +661,8 @@ func _update_hover() -> void:
 	_state.hover_equip_tab = _equip_tab_at(_hover) if _page == 3 and _save_mode == 0 else -1
 	var tab := _tab_at(_hover)
 	var row := _roster_at(_hover)
-	if tab >= 0 or row >= 0:
+	var pet_row := _pet_roster_at(_hover)
+	if tab >= 0 or row >= 0 or pet_row >= 0:
 		if _page == 2 or _page == 3:
 			_detail_item = -1
 		_refresh_pages()
@@ -618,8 +672,9 @@ func _update_hover() -> void:
 		# 分类页签与右侧技能槽的焦点都只能由点击改变（见 _on_skill_click）。
 		var list_row := _skill_list_row_at(_hover)
 		if list_row >= 0:
-			_skill_row = clampi(list_row + _skill_scroll, 0, maxi(0,
-				_learnable_skills(_skill_category, _skill_focus).size() - 1))
+			var skill_count := _pet_skill_options().size() if _is_pet_selected() \
+				else _learnable_skills(_skill_category, _skill_focus).size()
+			_skill_row = clampi(list_row + _skill_scroll, 0, maxi(0, skill_count - 1))
 	elif _page == 2 or _page == 3:
 		var item_row := _row_at(_hover)
 		if item_row >= 0:
@@ -645,7 +700,8 @@ func _scroll(delta: int) -> void:
 		return
 	match _page:
 		1:
-			var skill_count := _learnable_skills(_skill_category, _skill_focus).size()
+			var skill_count := _pet_skill_options().size() if _is_pet_selected() \
+				else _learnable_skills(_skill_category, _skill_focus).size()
 			_skill_scroll = clampi(_skill_scroll + delta, 0, maxi(0, skill_count - 10))
 			_skill_row = clampi(_skill_row + delta, 0, maxi(0, skill_count - 1))
 			if _skill_row < _skill_scroll:
@@ -700,21 +756,21 @@ func _move_horizontal(delta: int) -> void:
 				_skill_category = focus
 			_skill_row = 0
 			_skill_scroll = 0
-	elif _page == 4 and _team_tab == 0:
-		_party_index = clampi(_party_index + delta, 0, maxi(0, GameState.party.size() - 1))
+	elif _page == 4 and (_team_tab == 0 or _is_pet_selected()):
+		if _is_pet_selected():
+			_state.pet_action_index = posmod(_state.pet_action_index + delta, 4)
+		else:
+			_party_index = clampi(_party_index + delta, 0,
+				maxi(0, GameState.party.size() - 1))
 	elif _page == 3:
-		var slot := clampi(_equip_slot + delta, 0, 3)
+		var slot := clampi(_equip_slot + delta, 0,
+			2 if _is_pet_selected() else 3)
 		if slot != _equip_slot:
 			_equip_slot = slot
 			_equip_row = 0
 			_equip_scroll = 0
 			_detail_item = -1
-	elif _page == 5:
-		if _state.pet_action_focus == 0:
-			_state.pet_action_index = posmod(_state.pet_action_index + delta, 4)
-		else:
-			_state.pet_action_focus = posmod(_state.pet_action_focus + delta, 3)
-	elif _page == 6 and _system_row < 2:
+	elif _page == 5 and _system_row < 2:
 		var value := clampi(GameState.get_var(_system_row + 1) + delta, 1, 5)
 		GameState.set_var(_system_row + 1, value)
 		_apply_volume(_system_row)
@@ -736,12 +792,13 @@ func _move_vertical(delta: int) -> void:
 		return
 	match _page:
 		0:
-			_party_index = clampi(_party_index + delta, 0, maxi(0, GameState.party.size() - 1))
+			_move_roster_selection(delta)
 		1:
 			# 左/右负责分类页签与右侧技能槽，上下始终滚动当前技能列表；
 			# 这样手柄可以「先选槽，再选技能」完成精确装配。
-			_skill_row = clampi(_skill_row + delta, 0, maxi(0,
-				_learnable_skills(_skill_category, _skill_focus).size() - 1))
+			var skill_count := _pet_skill_options().size() if _is_pet_selected() \
+				else _learnable_skills(_skill_category, _skill_focus).size()
+			_skill_row = clampi(_skill_row + delta, 0, maxi(0, skill_count - 1))
 		2:
 			_item_row = clampi(_item_row + delta, 0, maxi(0,
 				_inventory_rows(_item_category).size() - 1))
@@ -749,21 +806,23 @@ func _move_vertical(delta: int) -> void:
 			_equip_row = clampi(_equip_row + delta, 0, maxi(0,
 				_equip_candidates([2, 3, 4, 4][clampi(_equip_slot, 0, 3)]).size() - 1))
 		4:
-			_party_index = clampi(_party_index + delta, 0, maxi(0, GameState.party.size() - 1))
+			if _team_tab == 0 or _is_pet_selected():
+				_move_roster_selection(delta)
 		5:
-			match _state.pet_action_focus:
-				0:
-					_state.pet_index = clampi(_state.pet_index + delta, 0,
-						maxi(0, GameState.pets.size() - 1))
-				1:
-					_state.pet_skill_row = clampi(_state.pet_skill_row + delta, 0,
-						maxi(0, _pet_skill_options().size() - 1))
-				2:
-					_state.pet_equipment_slot = clampi(_state.pet_equipment_slot + delta, 0, 2)
-		6:
 			_system_row = clampi(_system_row + delta, 0, 4)
 			_sync_system_hover()
 	_refresh_pages()
+
+func _move_roster_selection(delta: int) -> void:
+	if _is_pet_selected():
+		if GameState.pets.is_empty():
+			_state.selected_is_pet = false
+		else:
+			_state.pet_index = clampi(_state.pet_index + delta, 0,
+				GameState.pets.size() - 1)
+	else:
+		_party_index = clampi(_party_index + delta, 0,
+			maxi(0, GameState.party.size() - 1))
 
 func _move_travel_choice(delta: int) -> void:
 	var choice := int(_state.travel_choice)
@@ -798,7 +857,7 @@ func _switch_page(delta: int) -> void:
 	_system_row = 0
 	_equip_detail_held = false
 	_detail_item = -1
-	if _page == 6:
+	if _page == 5:
 		_sync_system_hover()
 	Audio.play_menu_sfx()
 	_refresh_pages()
@@ -843,11 +902,11 @@ func _secondary_action() -> void:
 		Audio.play_menu_sfx()
 		_refresh_pages()
 		return
-	if _page == 5 and _state.pet_action_focus == 2:
+	if _page == 3 and _is_pet_selected():
 		var pet := _selected_pet()
 		if not pet.is_empty() \
 				and GameState.unequip_pet_item(int(pet["pet_uid"]),
-					String(PetEquipment.SLOTS[_state.pet_equipment_slot])):
+					String(PetEquipment.SLOTS[clampi(_equip_slot, 0, 2)])):
 			Audio.play_sfx(EQUIP_CONFIRM_SFX)
 			_refresh_pages()
 		return
@@ -884,7 +943,7 @@ func _on_click(pos: Vector2) -> void:
 		_system_row = 0
 		_equip_detail_held = false
 		_detail_item = -1
-		if _page == 6:
+		if _page == 5:
 			_sync_system_hover()
 		Audio.play_menu_sfx()
 		_refresh_pages()
@@ -894,7 +953,22 @@ func _on_click(pos: Vector2) -> void:
 		return
 	var row := _roster_at(pos)
 	if row >= 0:
+		_state.selected_is_pet = false
 		_party_index = row
+		_state.journal_scroll = 0
+		_skill_row = 0
+		_skill_scroll = 0
+		_item_row = 0
+		_equip_row = 0
+		Audio.play_menu_sfx()
+		_refresh_pages()
+		return
+	var pet_row := _pet_roster_at(pos)
+	if pet_row >= 0:
+		_state.selected_is_pet = true
+		_state.pet_index = pet_row
+		_team_tab = 0
+		_state.pet_action_index = 0
 		_state.journal_scroll = 0
 		_skill_row = 0
 		_skill_scroll = 0
@@ -915,12 +989,25 @@ func _on_click(pos: Vector2) -> void:
 		4:
 			_on_party_click(pos)
 		5:
-			_on_pet_click(pos)
-		6:
 			_on_system_click(pos)
 	_refresh_pages()
 
 func _on_skill_click(pos: Vector2) -> void:
+	if _is_pet_selected():
+		var pet := _selected_pet()
+		var list_row := _skill_list_row_at(pos)
+		if list_row < 0:
+			return
+		var options := _pet_skill_options(pet)
+		if list_row >= options.size():
+			return
+		_state.skill_row = list_row
+		if GameState.learn_pet_skill(int(pet.get("pet_uid", -1)), options[list_row]):
+			Audio.play_sfx(EQUIP_CONFIRM_SFX)
+		else:
+			Audio.play_menu_sfx()
+		_refresh_pages()
+		return
 	var category := _skill_category_at(pos)
 	if category >= 0:
 		_skill_category = category
@@ -1020,7 +1107,10 @@ func _on_item_click(pos: Vector2) -> void:
 	Audio.play_menu_sfx()
 	if _data.inventory_item_disabled(item_id):
 		return
-	if _state.pet_item_target_uid >= 0:
+	if _is_pet_selected():
+		if GameState.pet_item_usable(item_id):
+			_open_confirmation(6, item_id, int(_selected_pet().get("pet_uid", -1)))
+	elif _state.pet_item_target_uid >= 0:
 		if GameState.pet_item_usable(item_id):
 			_open_confirmation(6, item_id, _state.pet_item_target_uid)
 	elif item_id == 8073 or GameState.item_usable(item_id):
@@ -1059,7 +1149,8 @@ func _confirm_pending_action(accepted: bool) -> void:
 				var pet_index := PetRoster.find_index(GameState.pets, pet_uid)
 				if pet_index >= 0:
 					_state.pet_index = pet_index
-				_page = 5
+					_page = 2
+					_state.selected_is_pet = true
 				Audio.play_sfx(8)
 			else:
 				Audio.play_menu_sfx()
@@ -1068,6 +1159,7 @@ func _confirm_pending_action(accepted: bool) -> void:
 			var result := GameState.release_pet(action_id)
 			if bool(result.get("released", false)):
 				_state.pet_index = clampi(_state.pet_index, 0, maxi(0, GameState.pets.size() - 1))
+				_state.selected_is_pet = not GameState.pets.is_empty()
 				Audio.play_sfx(EQUIP_CONFIRM_SFX)
 		if kind == 6:
 			_state.pet_item_target_uid = -1
@@ -1097,6 +1189,34 @@ func _confirm_travel(choice: int) -> void:
 	scene_change_requested.emit(destination[0], destination[1], destination[2], destination[3])
 
 func _on_equip_click(pos: Vector2) -> void:
+	if _is_pet_selected():
+		var selected_slot := _equipment_slot_at(pos)
+		if selected_slot >= 0:
+			_equip_slot = selected_slot
+			_equip_row = 0
+			_equip_scroll = 0
+			_detail_item = -1
+			Audio.play_menu_sfx()
+			return
+		var tab := _equip_tab_at(pos)
+		if tab >= 0 and tab < 3:
+			_select_equip_tab(tab)
+			return
+		var row := _row_at(pos)
+		if row < 0:
+			return
+		var rows := _equip_candidates([2, 3, 4][_equip_slot])
+		var index := row + _equip_scroll
+		if index >= rows.size():
+			return
+		_equip_row = index
+		var item_id := int(rows[index])
+		if GameState.equip_pet_item(int(_selected_pet().get("pet_uid", -1)), item_id):
+			Audio.play_sfx(EQUIP_CONFIRM_SFX)
+		else:
+			Audio.play_menu_sfx()
+		_refresh_pages()
+		return
 	var selected_slot := _equipment_slot_at(pos)
 	if selected_slot >= 0:
 		_equip_slot = selected_slot
@@ -1141,6 +1261,12 @@ func _party_tab_at(pos: Vector2) -> int:
 	return -1
 
 func _on_party_click(pos: Vector2) -> void:
+	if _is_pet_selected():
+		var action := GameMenuPartyPage.pet_action_at(pos)
+		if action >= 0:
+			_state.pet_action_index = action
+			_activate_pet_action(_selected_pet(), action)
+		return
 	var tab := _party_tab_at(pos)
 	if tab >= 0:
 		_team_tab = tab
@@ -1182,87 +1308,15 @@ func _on_party_click(pos: Vector2) -> void:
 			_party_index = GameState.party.find(int(members[row]))
 			Audio.play_menu_sfx()
 
-func _on_pet_click(pos: Vector2) -> void:
-	var pet_row := GameMenuPetPage.pet_row_at(pos)
-	if pet_row >= 0:
-		if pet_row < GameState.pets.size():
-			_state.pet_index = pet_row
-			_state.pet_action_focus = 0
-			Audio.play_menu_sfx()
-			_refresh_pages()
-		return
-	var pet := _selected_pet()
-	if pet.is_empty():
-		return
-	var action := GameMenuPetPage.action_at(pos)
-	if action >= 0:
-		_state.pet_action_focus = 0
-		_state.pet_action_index = action
-		_activate_pet_action(pet, action)
-		return
-	var skill_row := GameMenuPetPage.skill_row_at(pos)
-	if skill_row >= 0:
-		_state.pet_action_focus = 1
-		_state.pet_skill_row = skill_row
-		var options := _pet_skill_options(pet)
-		if skill_row < options.size() and GameState.learn_pet_skill(
-				int(pet["pet_uid"]), options[skill_row]):
-			Audio.play_sfx(EQUIP_CONFIRM_SFX)
-		else:
-			Audio.play_menu_sfx()
-		_refresh_pages()
-		return
-	var unequip_slot := GameMenuPetPage.equipment_unequip_at(pos)
-	if unequip_slot >= 0:
-		_state.pet_action_focus = 2
-		_state.pet_equipment_slot = unequip_slot
-		if GameState.unequip_pet_item(int(pet["pet_uid"]),
-				String(PetEquipment.SLOTS[unequip_slot])):
-			Audio.play_sfx(EQUIP_CONFIRM_SFX)
-		else:
-			Audio.play_menu_sfx()
-		_refresh_pages()
-		return
-	var equipment_slot := GameMenuPetPage.equipment_slot_at(pos)
-	if equipment_slot >= 0:
-		_state.pet_action_focus = 2
-		_state.pet_equipment_slot = equipment_slot
-		if GameState.equip_best_pet_item(int(pet["pet_uid"]),
-				String(PetEquipment.SLOTS[equipment_slot])):
-			Audio.play_sfx(EQUIP_CONFIRM_SFX)
-		else:
-			Audio.play_menu_sfx()
-		_refresh_pages()
-
-func _activate_pet_page() -> void:
-	var pet := _selected_pet()
-	if pet.is_empty():
-		return
-	match _state.pet_action_focus:
-		0:
-			_activate_pet_action(pet, _state.pet_action_index)
-		1:
-			var options := _pet_skill_options(pet)
-			if _state.pet_skill_row < options.size() and GameState.learn_pet_skill(
-					int(pet["pet_uid"]), options[_state.pet_skill_row]):
-				Audio.play_sfx(EQUIP_CONFIRM_SFX)
-			else:
-				Audio.play_menu_sfx()
-		2:
-			if GameState.equip_best_pet_item(
-					int(pet["pet_uid"]),
-					String(PetEquipment.SLOTS[_state.pet_equipment_slot])):
-				Audio.play_sfx(EQUIP_CONFIRM_SFX)
-			else:
-				Audio.play_menu_sfx()
-	_refresh_pages()
-
 func _activate_pet_action(pet: Dictionary, action: int) -> void:
 	var pet_uid := int(pet["pet_uid"])
 	match action:
 		0:
-			if GameState.set_active_pet(pet_uid):
+			var target_uid := -1 if GameState.active_pet_uid == pet_uid else pet_uid
+			if GameState.set_active_pet(target_uid):
 				Audio.play_sfx(EQUIP_CONFIRM_SFX)
+			else:
+				Audio.play_menu_sfx()
 		1:
 			if GameState.upgrade_pet(pet_uid):
 				Audio.play_sfx(EQUIP_CONFIRM_SFX)
@@ -1272,6 +1326,7 @@ func _activate_pet_action(pet: Dictionary, action: int) -> void:
 			_open_confirmation(5, pet_uid)
 			return
 		3:
+			_state.selected_is_pet = true
 			_state.pet_item_target_uid = pet_uid
 			_page = 2
 			_item_category = 0
@@ -1284,13 +1339,13 @@ func _activate_pet_action(pet: Dictionary, action: int) -> void:
 	_refresh_pages()
 
 func _selected_pet() -> Dictionary:
-	if _state.pet_index < 0 or _state.pet_index >= GameState.pets.size():
-		return {}
-	return GameState.pets[_state.pet_index]
+	return _data.selected_pet()
 
 func _pet_skill_options(pet: Dictionary = {}) -> Array[int]:
 	var selected := pet if not pet.is_empty() else _selected_pet()
-	return GameMenuPetPage.skill_options(selected)
+	if selected.is_empty():
+		return []
+	return PetSkills.options_for_species(int(selected.get("species_id", -1)))
 
 ## 系统页命中几何，全部取自 sub_41FAAC case 5 的立即数：
 ##   第一行 y∈[0x61,0x81]=[97,129]（BGM，mp3）；第二行 y∈[0xa4,0xc6]=[164,198]（音效，WAV）。
@@ -1410,9 +1465,9 @@ func _activate() -> void:
 		_on_item_click(Vector2(285, 31 * (_item_row - _item_scroll) + 105))
 	elif _page == 3:
 		_on_equip_click(Vector2(265, 31 * (_equip_row - _equip_scroll) + 85))
+	elif _page == 4 and _is_pet_selected():
+		_activate_pet_action(_selected_pet(), _state.pet_action_index)
 	elif _page == 5:
-		_activate_pet_page()
-	elif _page == 6:
 		_sync_system_hover()
 		_on_system_click(_state.hover)
 	_refresh_pages()

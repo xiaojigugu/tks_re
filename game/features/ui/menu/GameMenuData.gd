@@ -17,7 +17,38 @@ func member_id() -> int:
 	return int(GameState.party[_state.party_index])
 
 func character() -> Dictionary:
+	if _state.selected_is_pet:
+		var pet := selected_pet()
+		if pet.is_empty():
+			return {}
+		var stats := PetRoster.stats(pet)
+		stats.merge({
+			"level": int(pet.get("level", 1)),
+			"hp": int(pet.get("hp", 0)),
+			"mp": int(pet.get("mp", 0)),
+			"exp": 0,
+			"exp_next": 1,
+			"jp": GameState.get_counter(GameState.COUNTER_BEASTS),
+			"def_": int(stats.get("def", 0)),
+			"eva": int(stats.get("dodge", 0)),
+			"wis": int(stats.get("wis", 0)),
+			"luk": int(stats.get("luk", 0)),
+			"mov": int(stats.get("mov", 0)),
+			"equipment": [],
+			"skill_slots": [],
+		}, true)
+		return stats
 	return GameState.character(member_id())
+
+func selected_pet() -> Dictionary:
+	if _state.pet_index < 0 or _state.pet_index >= GameState.pets.size():
+		return {}
+	return GameState.pets[_state.pet_index]
+
+func actor_name() -> String:
+	if _state.selected_is_pet:
+		return String(selected_pet().get("display_name", "灵兽"))
+	return GameData.character_name(member_id())
 
 func learnable_skills(category: int, focus: int = -1) -> Array:
 	var character := character()
@@ -46,6 +77,8 @@ func learnable_skills(category: int, focus: int = -1) -> Array:
 	return rows
 
 func inventory_item_disabled(item_id: int) -> bool:
+	if _state.selected_is_pet:
+		return not GameState.pet_item_usable(item_id)
 	if _state.pet_item_target_uid >= 0:
 		return not GameState.pet_item_usable(item_id)
 	var record := GameData.item(item_id)
@@ -69,6 +102,8 @@ func inventory_rows(category: int) -> Array:
 	return rows
 
 func equip_candidates(category: int) -> Array:
+	if _state.selected_is_pet:
+		return _pet_equip_candidates(category)
 	var character := character()
 	var character_id := member_id()
 	var rows: Array = []
@@ -89,6 +124,25 @@ func equip_candidates(category: int) -> Array:
 		var equipped := int(equipment[slot]) if slot < equipment.size() else -1
 		if equipped > 0 and not rows.has(equipped):
 			rows.append(equipped)
+	rows.sort()
+	return rows
+
+func _pet_equip_candidates(category: int) -> Array:
+	var slot_index := [2, 3, 4].find(category)
+	if slot_index < 0:
+		return []
+	var pet := selected_pet()
+	if pet.is_empty():
+		return []
+	var slot := String(PetEquipment.SLOTS[slot_index])
+	var equipped: Dictionary = pet.get("equipment", {})
+	var equipped_id := int(equipped.get(slot, -1))
+	var rows: Array = []
+	for item_id in PetEquipment.item_ids():
+		if String(PetEquipment.item(item_id).get("slot", "")) != slot:
+			continue
+		if GameState.item_count(item_id) > 0 or item_id == equipped_id:
+			rows.append(item_id)
 	rows.sort()
 	return rows
 
