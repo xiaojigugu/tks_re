@@ -79,6 +79,7 @@ var turn_limit := 0
 var _encounter_average_level := false
 var _random_encounter := false
 var _encounter_level_basis := 0
+var _encounter_leader_level := 0
 var _reinforcement_count := 0
 var _initial_battle_slot_count := 0
 var _battle_slots: Dictionary = {}
@@ -340,6 +341,7 @@ func _setup_battle(id: int) -> bool:
 	_objective_result = 0
 	_reinforcement_count = 0
 	_encounter_level_basis = 0
+	_encounter_leader_level = 0
 	_battle_log.clear()
 	_round = 1
 	_turn_serial = 0
@@ -401,6 +403,10 @@ func _create_units() -> void:
 	var enemy_xy: Array = battle_data.get("enemy_xy", [])
 	var party: Array = GameState.party
 	var party_slots := BattleRules.participating_party_slots(party, battle_data.get("must_chars", []))
+	var party_levels: Array[int] = []
+	for i in party_slots:
+		party_levels.append(int(GameState.character(int(party[i])).get("level", 1)))
+	var fallback_hero_added := false
 	for i in party_slots:
 		var character_id := int(party[i])
 		var placement_slot := allies.size()
@@ -422,8 +428,12 @@ func _create_units() -> void:
 			allies.append(hero)
 			units.append(hero)
 			_place_unit(hero, cell, 3)
+			fallback_hero_added = true
 	var active_pet := GameState.pet_by_uid(GameState.active_pet_uid)
+	var pet_level := 0
+	var pet_added := false
 	if not active_pet.is_empty() and int(active_pet.get("hp", 0)) > 0:
+		pet_level = int(active_pet.get("level", 1))
 		var pet_slot := allies.size()
 		var pet_cell := _auto_ally_cell(pet_slot)
 		if _can_place(pet_cell):
@@ -431,6 +441,7 @@ func _create_units() -> void:
 			allies.append(pet_unit)
 			units.append(pet_unit)
 			_place_unit(pet_unit, pet_cell, 3)
+			pet_added = true
 
 	var enemy_ids: Array = battle_data.get("enemy_ids", [])
 	var enemy_factions: Array = battle_data.get("enemy_lv", [])
@@ -438,17 +449,32 @@ func _create_units() -> void:
 	var enemy_flags: Array = battle_data.get("enemy_flags", [])
 	var level_ranges: Array = battle_data.get("enemy_lv_range", [])
 	var delays: Array = battle_data.get("enemy_delay", [])
+	var level_sum := 0
+	for party_level in party_levels:
+		level_sum += party_level
+	var level_count := party_levels.size()
+	var leader_level := 1
+	if not party_levels.is_empty():
+		leader_level = party_levels[0]
+	elif fallback_hero_added and not allies.is_empty():
+		leader_level = int(allies[0]["level"])
+		level_sum = leader_level
+		level_count = 1
+	elif pet_added:
+		leader_level = pet_level
+	if pet_added:
+		level_sum += pet_level
+		level_count += 1
 	var average := 0
-	if _encounter_average_level and not allies.is_empty():
-		for ally: Dictionary in allies:
-			average += int(ally["level"])
-		average /= allies.size()
+	if _encounter_average_level and level_count > 0:
+		average = level_sum / level_count
 	_encounter_level_basis = average
+	_encounter_leader_level = maxi(1, leader_level)
 	var slot_limit := 18
 	if OS.get_environment("SANGUO_BATTLE_COUNT") != "":
 		slot_limit = clampi(int(OS.get_environment("SANGUO_BATTLE_COUNT")), 1, 18)
 	elif (int(battle_data.get("flags", 0)) & 4) != 0:
-		slot_limit = BattleRules.enemy_slot_limit(allies.size(), _rng)
+		slot_limit = BattleRules.enemy_slot_limit(level_count, _rng)
 	for i in mini(slot_limit, enemy_ids.size()):
 		var enemy_id := int(enemy_ids[i])
 		if enemy_id <= 0:
@@ -461,7 +487,7 @@ func _create_units() -> void:
 		if level_range.x < level_range.y:
 			level = _rng.randi_range(level_range.x, level_range.y)
 		if _random_encounter:
-			level = BattleRules.random_encounter_level(level, int(allies[0]["level"]))
+			level = BattleRules.random_encounter_level(level, _encounter_leader_level)
 		if OS.get_environment("SANGUO_BATTLE_LEVEL") != "":
 			level = maxi(1, int(OS.get_environment("SANGUO_BATTLE_LEVEL")))
 		var power := int(enemy_powers[i]) if i < enemy_powers.size() else 0
@@ -5272,6 +5298,8 @@ func _add_reinforcement() -> bool:
 	var level := level_range.x
 	if level_range.x < level_range.y:
 		level = _rng.randi_range(level_range.x, level_range.y)
+	if _random_encounter:
+		level = BattleRules.random_encounter_level(level, maxi(1, _encounter_leader_level))
 	var enemy_id := int(ids[source_slot])
 	var unit := _make_enemy_unit(enemy_id, level, enemies.size(), 0, 0)
 	unit["battle_faction"] = int(factions[source_slot]) & 0xff if source_slot < factions.size() else 0

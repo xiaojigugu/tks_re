@@ -3295,6 +3295,7 @@ func _test_debate_reinforcement(battle: BattleScene) -> void:
 	fixture.enemy_delay = [0, 0, 0, 0, 1]
 	battle.battle_data = fixture
 	battle._encounter_level_basis = 0
+	battle._encounter_leader_level = 500
 	battle.grid.fill(255)
 	for x in 32:
 		battle.grid[2 * 32 + x] = 1
