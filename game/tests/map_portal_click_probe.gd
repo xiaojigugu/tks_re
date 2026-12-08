@@ -81,7 +81,7 @@ func _ready() -> void:
 	map._arm_triggers()
 
 	var viewport_size := main.get_viewport().get_visible_rect().size
-	var clicked_position := portal.position + Vector2(-40, -20)
+	var clicked_position := portal.position + Vector2(0, 30)
 	var cursor_screen := clicked_position - map.camera.get_screen_center_position() \
 		+ viewport_size * 0.5
 	main.game_cursor.set_override_screen(cursor_screen)

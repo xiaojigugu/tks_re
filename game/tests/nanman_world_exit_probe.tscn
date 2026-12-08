@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/nanman_world_exit_probe.gd" id="1_probe"]
+
+[node name="NanmanWorldExitProbe" type="Node"]
+script = ExtResource("1_probe")

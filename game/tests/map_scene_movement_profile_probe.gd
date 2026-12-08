@@ -43,7 +43,10 @@ func _ready() -> void:
 	_profile(map, Vector2(5, 5), 10)
 	_check_keyboard_click_speed(map)
 	_check_city_boxes(map)
-	var origin := Vector2(1400, 2450)
+	# #2166 requires L2 depth 8 and an upward-facing entry (d51=1/2/8).
+	# The original world-map entrance is the southern road, not the northern
+	# mountain path that passes outside the gate box.
+	var origin := Vector2(770, 2570)
 	map.player.set_map_position(origin)
 	var original_l2 := map.l2_bytes.duplicate()
 	var goal := map.debug_walk_towards(Vector2(769, 2480))
@@ -72,6 +75,7 @@ func _ready() -> void:
 	var saved_raw: Array = GameState.entity_overrides[0].runtime_raw
 	_check(int(saved_raw[20]) == 5 and int(saved_raw[21]) == 5 \
 		and int(saved_raw[50]) == 10, "JSON retains the world-map profile")
+	map.player.set_direction_value(1)
 	map._update_triggers()
 	var deadline := Time.get_ticks_msec() + 3000
 	while main.current_map.scene_id == 0 and Time.get_ticks_msec() < deadline:
@@ -158,10 +162,10 @@ func _check_city_boxes(map: MapScene) -> void:
 		if not map._is_clickable_portal(entity) or not entity.enabled_state or not entity.visible_state:
 			continue
 		var area := map._trigger_rect(entity)
-		_check(area == entity.record.box.grow(MapScene.WORLD_PORTAL_MARGIN),
-			"world gate %d extends its complete original area by twenty pixels" % entity.entity_id)
-		var corner := area.position + Vector2(1, 1)
-		_check(map._cursor_hit_portal(corner) != null,
-			"world gate %d accepts a hover at its outer edge" % entity.entity_id)
+		_check(area == entity.record.box,
+			"world gate %d keeps its complete original area" % entity.entity_id)
+		var inside := area.position + Vector2(1, 1)
+		_check(map._cursor_hit_portal(inside) != null,
+			"world gate %d accepts a hover inside the original area" % entity.entity_id)
 		count += 1
 	_check(count > 20, "world-map coverage includes the original town-sized trigger areas")

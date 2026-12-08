@@ -47,7 +47,6 @@ const WEATHER_SCRIPT_RAIN := 2
 const ENTITY_TICK_SECONDS := 0.06
 ## 原版 sub_412390 交给 sub_411BA4 的第二个参数：3 拍换一帧。
 const CURSOR_FRAME_TICKS := 3
-const WORLD_PORTAL_MARGIN := 20.0
 
 ## === 悬停提示（sub_4070E0 + sub_40711C）===
 ## 几何与配色常量都在 HoverHintLabel（独立场景节点），MapScene 只负责
@@ -1327,7 +1326,8 @@ func _pending_click_in_range() -> bool:
 			or target.pickup_taken:
 		return false
 	if _is_clickable_portal(target):
-		return _trigger_rect(target).intersects(_player_foot_rect())
+		return _trigger_rect(target).intersects(_player_foot_rect()) \
+			and _portal_condition_ok(target)
 	return within_interact_range(target)
 
 func _stop_click_walk() -> void:
@@ -2564,6 +2564,9 @@ func _update_triggers() -> void:
 				if OS.get_environment("SANGUO_WALK_DEBUG") == "1" and entity.entity_id == 9:
 					print("[portal] id=9 inside but NOT armed")
 				continue
+			# 4081F8 的 d50/d51 也参与触发；只在诊断里算会让门盒边缘提前换图。
+			if not _portal_condition_ok(entity):
+				continue
 			if portal_candidate == null or entity.position.distance_squared_to(player.position) \
 					< portal_candidate.position.distance_squared_to(player.position):
 				portal_candidate = entity
@@ -2760,8 +2763,8 @@ func _trigger_rect(entity: EntityRoot) -> Rect2:
 	if box.size.x > 0 and box.size.y > 0:
 		if scene_id == 2 and entity.entity_id == 9:
 			return Rect2(entity.position - Vector2(16, 16), Vector2(32, 32))
-		if entity.entity_type == EntityRecord.TYPE_PORTAL and scene_id in [0, 201]:
-			return box.grow(WORLD_PORTAL_MARGIN)
+		# 世界地图门同样用 TKMat 原盒，不能外扩：南蛮村北窄路紧贴门盒，
+		# 扩大后会吞掉这条唯一的出谷路线。
 		return box
 	return Rect2(entity.position - Vector2(20, 16), Vector2(40, 32))
 

@@ -15,10 +15,10 @@ extends Node
 
 const MAIN := preload("res://app/main/Main.tscn")
 
-## 左慈住所：门 #6 在场景 4，目标场景 2。出生点 (420,340) 在门外的可走地板上，
-## 到门中心 (193,466) 是一条斜线，正是旧 A* 实现每拍只走 5.7px 的那条。
+## 左慈住所：门 #6 在场景 4，目标场景 2。出生点 (400,330) 在门外的可走地板上，
+## 到门中心 (193,466) 是一条斜线，且沿路会经过 d50=99 的门内 L2 深度。
 const SOURCE_SCENE := 4
-const SOURCE_START := Vector2i(420, 340)
+const SOURCE_START := Vector2i(400, 330)
 const PORTAL_ID := 6
 const TARGET_SCENE := 2
 
@@ -116,7 +116,9 @@ func _ready() -> void:
 		if map._trigger_rect(portal).intersects(map._player_foot_rect()):
 			entered = true
 		map._update_triggers()
-		if entered:
+		# Original 4081F8 requires d50/d51 as well as the box overlap.
+		# Interior doors use L2 depth 99, so the overlap alone is not enough.
+		if entered and map._portal_condition_ok(portal):
 			break
 		if not map.move_target_active and map.pending_click_entity < 0:
 			break
