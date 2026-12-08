@@ -50,7 +50,6 @@ var play_spec: String:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	battle_ui.finished.connect(_on_battle_finished)
 	_setup_input()
 	gamepad_controls.configure(self)
 	if touch_controls != null:
@@ -183,9 +182,9 @@ func _mount_scene(scene_id: int, spawn: Vector2i, direction: int) -> void:
 	else:
 		Audio.stop_bgm()
 
-func _on_battle_finished(result: int) -> void:
-	if result == 0:
-		_on_game_over()
+## 战败是否结束游戏由发起战斗的一方决定：随机遇敌由 MapScene 处理，
+## 剧情 War 由 ScriptVM 按战斗数据 flags 处理。这里不再统一拦截，
+## 否则允许战败的剧情战（如黄忠单挑 War(57)）还没走到 Else 分支就被送回标题。
 
 func _on_game_over() -> void:
 	if changing:

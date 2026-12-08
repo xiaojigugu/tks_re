@@ -653,10 +653,19 @@ func _run_war(args: Array) -> bool:
 		return false
 	_unlock_input()
 	print("[war] battle ", battle_id, " result=", result)
-	if result == 0 and map != null and map.has_method("request_game_over"):
+	# WarData flags bit 2 表示原版允许战败：输了跳过胜利段，有 Else 走 Else，
+	# 没有 Else 就接着执行 War 块后的指令（如豆兵练功 War(9)–War(13)）。
+	# 只有不允许战败的战斗，输了才结束游戏。
+	if result == 0 and not _battle_permits_defeat(battle_id) \
+			and map != null and map.has_method("request_game_over"):
 		_ended = true
 		map.request_game_over()
 	return result == 1
+
+const WAR_FLAG_PERMITS_DEFEAT := 2
+
+static func _battle_permits_defeat(battle_id: int) -> bool:
+	return (int(GameData.battle(battle_id).get("flags", 0)) & WAR_FLAG_PERMITS_DEFEAT) != 0
 
 func _run_minigame(args: Array) -> int:
 	var game_type := _arg(args, 0, 0)

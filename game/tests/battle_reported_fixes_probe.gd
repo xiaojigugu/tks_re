@@ -129,8 +129,11 @@ func _test_defeat() -> void:
 		await get_tree().process_frame
 	_check(saw_result, "the defeat title appears before leaving battle")
 	_check(results == [0], "defeat returns automatically without a confirmation click")
-	_check(_main.current_map == null and _main.title_screen.visible,
-		"every real battle defeat returns Main directly to its home screen")
+	# 战败是否结束游戏由发起方决定（随机遇敌→MapScene，剧情 War→ScriptVM 按 flags）。
+	# War(9) 豆兵练功原版允许战败，BattleScene 自身收尾不能把 Main 送回标题。
+	await get_tree().create_timer(0.65, true, false, true).timeout
+	_check(_main.current_map != null and not _main.title_screen.visible,
+		"battle defeat alone does not send Main to its home screen")
 
 func _open_losing_battle(results: Array) -> void:
 	results.append(await _battle.open(9))

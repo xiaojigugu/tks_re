@@ -55,7 +55,7 @@ func _case(result: int, has_else: bool, battle_id: int = 57) -> void:
 	map._start_script(DEFINE_ID, 2357, 1)
 	await get_tree().create_timer(0.65, true, false, true).timeout
 	var label := "battle=%d result=%d else=%s " % [battle_id, result, has_else]
-	var fatal := result == 0
+	var fatal := result == 0 and (int(GameData.battle(battle_id).get("flags", 0)) & 2) == 0
 	_check(fixture.opened_id == battle_id and fixture.locked_during_open,
 		label + "opens the battle with normal input locking")
 	var expected := 0 if fatal else (1 if result == 1 else (2 if has_else else 0))
@@ -63,7 +63,7 @@ func _case(result: int, has_else: bool, battle_id: int = 57) -> void:
 	_check(GameState.get_flag(401) == (0 if fatal else 1),
 		label + "only continuing games execute subsequent commands")
 	_check(_game_over_requests == previous_requests + int(fatal),
-		label + "treats every defeat as game over")
+		label + "ends the game only for defeats the battle does not permit")
 	_check((_main.current_map == null and _main.title_screen.visible) if fatal else \
 		(is_instance_valid(map) and _main.current_map == map \
 		and not _main.title_screen.visible), label + "mounts the expected map or title")
@@ -97,11 +97,22 @@ func _ready() -> void:
 	await _case(0, false)
 	await _case(0, true)
 	await _case(0, true, 0)
+	# 豆兵练功 War(9)：允许战败且没有 Else，输了接着执行 War 块后的指令。
+	await _case(0, false, 9)
 	GameData.defines.erase(DEFINE_ID)
 	ScriptVM._ast_cache.erase(DEFINE_ID)
-	# The explicit game-over signal retains its existing Main lifecycle.
+	# 真实 BattleScene 收尾会发出 finished(0)；Main 不能抢在剧本 Else 分支之前回标题。
 	if _main.current_map == null:
 		_main._mount_scene(82, Vector2i(563, 409), 1)
+	_main.changing = false
+	_main.current_map.set_process(false)
+	var mounted: MapScene = _main.current_map
+	_main.battle_ui.finished.emit(0)
+	await get_tree().create_timer(0.65, true, false, true).timeout
+	_check(is_instance_valid(mounted) and _main.current_map == mounted \
+		and not _main.title_screen.visible,
+		"battle finished(0) alone does not send Main to the title")
+	# The explicit game-over signal retains its existing Main lifecycle.
 	_main.changing = false
 	_main.current_map.set_process(false)
 	_main.current_map.request_game_over()
