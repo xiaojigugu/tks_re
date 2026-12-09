@@ -91,6 +91,10 @@ func _run() -> void:
 		entity.set_process(false)
 	map.input_locked = false
 	map.player_act = true
+	_expect(map.camera.position_smoothing_enabled, false,
+		"map camera must not smooth across discrete walk ticks")
+	_expect(map.camera.global_position, map.player.global_position,
+		"map camera locks to the player within the same tick")
 	for i in directions.size():
 		_expect(map.dir_from_vector(directions[i]), i + 1, "map direction%d" % (i + 1))
 	var live_hero: EntityRoot = map.player

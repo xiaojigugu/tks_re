@@ -6,6 +6,8 @@ const FOLLOW_DISTANCE := 38.0
 const SAMPLE_DISTANCE := 5.0
 const MAX_TRAIL_POINTS := 160
 const FRAME_SECONDS := 0.06
+const PET_SPEED := 150.0
+const IDLE_HOLD_SECONDS := 0.12
 const TARGET_HEIGHTS := {
 	129: 44.0,
 	132: 48.0,
@@ -35,6 +37,7 @@ var _trail: Array[Vector2] = []
 var _last_player_position := Vector2.ZERO
 var _moving := false
 var _ground_offset := 0.0
+var _idle_hold := 0.0
 
 func _ready() -> void:
 	sprite.centered = false
@@ -76,6 +79,7 @@ func bind_player(player: EntityRoot) -> void:
 	global_position = player_position - forward * FOLLOW_DISTANCE
 	_direction = _player.direction
 	_moving = false
+	_idle_hold = 0.0
 	_frame_index = 0
 	_refresh_frame(true)
 	show()
@@ -87,28 +91,79 @@ func _process(delta: float) -> void:
 	_sync_grounding()
 	var player_position := _player.global_position
 	var moved := player_position.distance_to(_last_player_position)
+	var player_moved := moved > 0.001
 	_last_player_position = player_position
 	if moved > 160.0:
 		bind_player(_player)
 		return
-	if _trail.is_empty() or player_position.distance_to(_trail.back()) >= SAMPLE_DISTANCE:
-		_trail.append(player_position)
-		while _trail.size() > MAX_TRAIL_POINTS:
-			_trail.pop_front()
+	# 玩家每个逻辑拍移动一次；宠物也必须只在这同一拍移动，
+	# 否则相机逐拍锁定后，宠物会在两次位移之间滑动、再被相机跳步扯回，
+	# 屏幕上就是 10px 锯齿，走路帧完全看不出来。
+	if player_moved:
+		if _trail.is_empty() or player_position.distance_to(_trail.back()) >= SAMPLE_DISTANCE:
+			_trail.append(player_position)
+			while _trail.size() > MAX_TRAIL_POINTS:
+				_trail.pop_front()
 	var target := _trailing_position(player_position)
 	var distance := global_position.distance_to(target)
-	_moving = distance > 1.0
-	if _moving:
-		global_position = global_position.move_toward(target, 150.0 * delta)
+	var player_walking := _player.manual_moving or _player.moving \
+		or (_player.record != null and _player.record.busy)
+	if player_moved:
+		# 跟随步长取玩家本拍实际位移：宠物与玩家同拍同速，
+		# 屏幕相对位置稳定，Awk 行走循环才能连续看清。
+		var step := moved
+		if step < 1.0:
+			step = PET_SPEED * FRAME_SECONDS
+		# 被转弯或阻挡甩远时逐拍补一点，避免永远追不上；
+		# 只补超出部分的一小段，不把宠物瞬移到目标点。
+		if distance > step + 2.0:
+			step = minf(distance, step + (distance - step) * 0.35)
+		var before := global_position
+		global_position = global_position.move_toward(target, step)
+		# 朝向必须取本拍真实位移方向。若拿「已落点→目标」求方向，
+		# 稳态跟随会落在目标上得到同格，朝向永远停在绑定时的旧方向，
+		# 就会出现「向右走却播背面/镜像那一组、看起来像没走路帧」。
 		var facing := MapClickWalk._direction_to(
+			Vector2i(before.round()),
 			Vector2i(global_position.round()),
-			Vector2i(target.round()),
 			8
 		)
+		if facing <= 0:
+			facing = MapClickWalk._direction_to(
+				Vector2i(global_position.round()),
+				Vector2i(target.round()),
+				8
+			)
 		if facing > 0:
 			_direction = facing
+		_set_moving(true)
+		_idle_hold = IDLE_HOLD_SECONDS
+	elif player_walking:
+		_set_moving(true)
+		_idle_hold = IDLE_HOLD_SECONDS
+	elif distance > 1.0:
+		var before := global_position
+		global_position = global_position.move_toward(target, PET_SPEED * delta)
+		var facing := MapClickWalk._direction_to(
+			Vector2i(before.round()),
+			Vector2i(global_position.round()),
+			8
+		)
+		if facing <= 0:
+			facing = MapClickWalk._direction_to(
+				Vector2i(global_position.round()),
+				Vector2i(target.round()),
+				8
+			)
+		if facing > 0:
+			_direction = facing
+		_set_moving(true)
+		_idle_hold = IDLE_HOLD_SECONDS
+	elif _idle_hold > 0.0:
+		_idle_hold = maxf(0.0, _idle_hold - delta)
 	else:
 		_direction = _player.direction
+		_set_moving(false)
 	_frame_accum += delta
 	while _frame_accum >= FRAME_SECONDS:
 		_frame_accum -= FRAME_SECONDS
@@ -134,6 +189,16 @@ func _advance_frame() -> void:
 	else:
 		_frame_index = posmod(_frame_index + 1, frame_count)
 	_refresh_frame(false)
+
+## 待机/行走切换必须立刻换贴图；等到下一次 60ms 帧推进才换，
+## 起步时会继续显示 Awt 待机帧达一两拍，看起来就像「移动帧没了」。
+func _set_moving(value: bool) -> void:
+	if _moving == value:
+		return
+	_moving = value
+	_frame_index = 0
+	_frame_accum = 0.0
+	_refresh_frame(true)
 
 func _refresh_frame(force: bool) -> void:
 	var frames := _move_frames if _moving else _idle_frames

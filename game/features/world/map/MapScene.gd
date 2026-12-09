@@ -130,9 +130,6 @@ var camera_target: Node2D = null
 ## 滑镜补间器（Tween）；非空且有效期间暂停跟随。
 var camera_tween: Tween = null
 var camera_sliding := false
-## 相机跟随的平滑速度（引擎 Camera2D.position_smoothing_speed 的参数）。
-## 取 9.0 与原版逐帧 `lerp(pos, target, delta*9)` 的时间常数一致。
-const CAMERA_SMOOTHING_SPEED := 9.0
 var player_act := true
 var state_timer := 0.0
 
@@ -501,13 +498,12 @@ func _setup_camera() -> void:
 	camera.limit_top = 0
 	camera.limit_right = int(map_size.x)
 	camera.limit_bottom = int(map_size.y)
-	# 跟随用引擎平滑；进入地图的第一帧直接贴住玩家，不要从上一个场景的位置滑过来。
-	camera.position_smoothing_enabled = true
-	camera.position_smoothing_speed = CAMERA_SMOOTHING_SPEED
+	# 原版主循环一拍 60ms 才移动一次，且没有亚像素绘制；相机必须与角色同拍锁定。
+	# 若让 Camera2D 平滑追 10px 的离散步进，角色会相对背景每拍来回摆动约 9px。
+	camera.position_smoothing_enabled = false
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
 	camera.global_position = player.global_position
 	camera.make_current()
-	camera.reset_smoothing()
 
 func _log_entity_budget() -> void:
 	if OS.get_environment("SANGUO_MAP_DEBUG") != "1":
@@ -617,7 +613,6 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	_debug_dump_ani()
-	_update_camera(delta)
 	var talk_b_waiting := speech_bubbles != null \
 		and speech_bubbles.is_waiting_for_talk_b()
 	if _redraw_scripts.is_empty() and claim_logic_frame():
@@ -642,6 +637,9 @@ func _process(delta: float) -> void:
 			await _run_auto_scripts(ENTITY_TICK_SECONDS)
 			_update_triggers()
 			_update_encounters(ENTITY_TICK_SECONDS)
+	# 必须在实体逻辑拍之后取相机位置：否则角色本拍已走、相机还停在上拍，
+	# 画面会每拍先露 10px 再追回，和相机平滑是同一类抖动。
+	_update_camera(delta)
 	_handle_skip(delta)
 	_update_walk_cursor(delta)
 	state_timer += delta
@@ -1030,16 +1028,11 @@ func _entity_box_rect(entity: EntityRoot) -> Rect2:
 		return Rect2(entity.position - Vector2(16, 14), Vector2(32, 28))
 	return box
 
-## 相机跟随用 Camera2D 自带的平滑（`position_smoothing_enabled`），
-## 不再每帧手算 `lerp(pos, target, delta*9)`。
+## 原版相机没有亚像素平滑：角色每拍位移后，相机在同一拍直接锁到角色位置。
+## 跟随玩家与脚本 SetCameraTarget 共用这一条路径。
 ##
-## 做法：相机不是自己追坐标，而是被放在**跟随目标节点的位置**上——
-## 每帧把 `camera.global_position` 设成目标的当前位置，由引擎在两次赋值之间做平滑。
-## 这样「跟随玩家」与「脚本 SetCameraTarget 跟随别的实体」是同一套代码，
-## 且平滑速度是引擎参数（`position_smoothing_speed`）而不是埋在业务逻辑里的魔数。
-##
-## 脚本 `SetCameraPos` 要瞬时定位，所以那种情况调用 `reset_smoothing()` 复位；
-## `SlideCamera` 则用 Tween 显式补间，期间暂停跟随，二者互不叠加。
+## 脚本 `SetCameraPos` 也是瞬时定位；`SlideCamera` 用 Tween 显式补间，
+## 期间暂停跟随，二者互不叠加。
 func _update_camera(_delta: float) -> void:
 	if camera == null or camera_sliding:
 		return

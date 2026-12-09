@@ -166,6 +166,23 @@ func _ready() -> void:
 				is_equal_approx(map.pet_follower.get("_ground_offset"), ground_offset + 4.0))
 			map.player.sprite.offset = player_offset
 			map.pet_follower._process(0.0)
+			_check("follower_starts_with_move_frames",
+				map.pet_follower.get("_move_frames").size() > 0)
+			map.pet_follower._set_moving(true)
+			_check("follower_moving_uses_awk_texture",
+				String(map.pet_follower.get("_last_texture_path")).contains("/Awk/"))
+			_check("follower_moving_clears_idle_hold",
+				not String(map.pet_follower.get("_last_texture_path")).contains("/Awt/"))
+			map.pet_follower._set_moving(false)
+			_check("follower_idle_restores_awt_texture",
+				String(map.pet_follower.get("_last_texture_path")).contains("/Awt/"))
+			# 跟随朝向取本拍实际位移：向右走必须用正面组（方向 3），
+			# 不能因为「已落点=目标」退回绑定时的旧方向。
+			map.player.set_direction_value(3)
+			map.pet_follower.bind_player(map.player)
+			map.player.set_pos(map.player.position.x + 10, map.player.position.y)
+			map.pet_follower._process(1.0 / 60.0)
+			_check("follower_faces_actual_step_right", map.pet_follower.get("_direction"), 3)
 		var alternate_player := MAP_ENTITY_SCENE.instantiate() as EntityRoot
 		alternate_player.entity_id = 5999
 		alternate_player.entity_type = 200
