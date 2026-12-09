@@ -179,12 +179,14 @@ func play_story_sfx(sound_id: int, loop: bool = false) -> void:
 	var stream := Assets.load_wav("audio/wav/SSF/%03d.wav" % sound_id)
 	if stream == null:
 		return
-	stop_story_sfx(sound_id)
+	# 首次播放时 _story_playback 还不存在；先起播放器再停同 id，避免重复 stop 空转。
 	if not _story_sfx.playing:
 		_story_sfx.play()
 		_story_playback = _story_sfx.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	if _story_playback == null:
 		return
+	stop_story_sfx(sound_id)
+	_prune_finished_story_voices()
 	stream = _stream_for_playback(stream, loop)
 	var voice := _story_playback.play_stream(stream)
 	if voice >= 0:
@@ -209,6 +211,14 @@ func stop_story_sfx(sound_id: int) -> void:
 			continue
 		_story_playback.stop_stream(voice)
 		_story_voices.erase(voice)
+
+## 自然播完的 voice 不占混音资源，但要从 id 表中移除，避免长期游玩后累积。
+func _prune_finished_story_voices() -> void:
+	if _story_playback == null:
+		return
+	for voice in _story_voices.keys():
+		if not _story_playback.is_stream_playing(voice):
+			_story_voices.erase(voice)
 
 ## 原版切场景入口会停掉当前音效，避免长音效拖入下一张地图。
 func stop_all_sfx() -> void:
