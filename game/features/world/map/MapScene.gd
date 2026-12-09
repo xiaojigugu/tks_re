@@ -2753,8 +2753,8 @@ func _start_encounter(battle_id: int, encounter_background: int = 0) -> void:
 	battle_requested = false
 	_update_walk_cursor(0.0)
 	print("[encounter] battle ", battle_id, " result=", result)
-	# BattleScene's -1 is normal escape. Original 4084E0 resumes the map
-	# after 40EB10; it does not turn that return into a game-over request.
+	# BattleScene's -1 is normal escape and -2 is a WarData-allowed defeat.
+	# Original 4084E0 resumes the map after 40EB10 for both; only 0 is fatal.
 	if result == 0:
 		request_game_over()
 

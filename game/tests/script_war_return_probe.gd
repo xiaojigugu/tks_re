@@ -63,7 +63,7 @@ func _case(result: int, has_else: bool, battle_id: int = 57) -> void:
 	_check(GameState.get_flag(401) == (0 if fatal else 1),
 		label + "only continuing games execute subsequent commands")
 	_check(_game_over_requests == previous_requests + int(fatal),
-		label + "treats every defeat as game over")
+		label + "treats only fatal defeats as game over")
 	_check((_main.current_map == null and _main.title_screen.visible) if fatal else \
 		(is_instance_valid(map) and _main.current_map == map \
 		and not _main.title_screen.visible), label + "mounts the expected map or title")
@@ -92,10 +92,15 @@ func _ready() -> void:
 		"original Huang Zhong battle explicitly permits defeat")
 	_check(int(GameData.battle(0).get("flags", -1)) == 0,
 		"original mandatory battle retains fatal defeat")
+	_check(GameData.battle_allows_defeat(57) and GameData.battle_allows_defeat(65),
+		"Huang Zhong and Sun Shangxiang battles permit nonfatal defeat")
+	_check(not GameData.battle_allows_defeat(0),
+		"mandatory battle still treats defeat as fatal")
 	await _case(1, true)
 	await _case(-1, true)
-	await _case(0, false)
-	await _case(0, true)
+	await _case(-2, true)
+	await _case(-2, true, 65)
+	await _case(0, false, 0)
 	await _case(0, true, 0)
 	GameData.defines.erase(DEFINE_ID)
 	ScriptVM._ast_cache.erase(DEFINE_ID)

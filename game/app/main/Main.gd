@@ -184,6 +184,7 @@ func _mount_scene(scene_id: int, spawn: Vector2i, direction: int) -> void:
 		Audio.stop_bgm()
 
 func _on_battle_finished(result: int) -> void:
+	# -2 是 WarData 允许的战败，由剧本继续；只有 0（必败）退回标题。
 	if result == 0:
 		_on_game_over()
 

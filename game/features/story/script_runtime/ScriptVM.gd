@@ -653,6 +653,7 @@ func _run_war(args: Array) -> bool:
 		return false
 	_unlock_input()
 	print("[war] battle ", battle_id, " result=", result)
+	# 0 是必败（原版 -1）；-2 是 WarData 允许的战败，只走 Else/后续语句。
 	if result == 0 and map != null and map.has_method("request_game_over"):
 		_ended = true
 		map.request_game_over()

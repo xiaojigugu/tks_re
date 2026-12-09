@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _test_unarmed_and_defense()
 	_test_hit_animation_speed()
 	await _test_ai_execution()
+	await _test_allowed_defeat()
 	await _test_defeat()
 	for error in _errors:
 		push_error(error)
@@ -119,6 +120,7 @@ func _test_ai_execution() -> void:
 	_battle.cancel()
 
 func _test_defeat() -> void:
+	_check(not GameData.battle_allows_defeat(1), "battle 1 retains a fatal defeat")
 	var results: Array = []
 	_open_losing_battle(results)
 	_battle._objective_result = -1
@@ -130,10 +132,27 @@ func _test_defeat() -> void:
 	_check(saw_result, "the defeat title appears before leaving battle")
 	_check(results == [0], "defeat returns automatically without a confirmation click")
 	_check(_main.current_map == null and _main.title_screen.visible,
-		"every real battle defeat returns Main directly to its home screen")
+		"a mandatory battle defeat returns Main directly to its home screen")
+
+func _test_allowed_defeat() -> void:
+	var results: Array = []
+	_open_battle(57, results)
+	_battle._objective_result = -1
+	var saw_result := false
+	var deadline := Time.get_ticks_msec() + 10000
+	while results.is_empty() and Time.get_ticks_msec() < deadline:
+		saw_result = saw_result or _battle.result_root.visible
+		await get_tree().process_frame
+	_check(saw_result, "an allowed defeat still shows the defeat title")
+	_check(results == [-2], "a WarData defeat-allowed battle returns the nonfatal code")
+	_check(is_instance_valid(_main.current_map) and not _main.title_screen.visible,
+		"an allowed story defeat leaves Main on the current map")
+
+func _open_battle(battle_id: int, results: Array) -> void:
+	results.append(await _battle.open(battle_id))
 
 func _open_losing_battle(results: Array) -> void:
-	results.append(await _battle.open(9))
+	results.append(await _battle.open(1))
 
 func _has_type(visuals: Array, layer_type: int) -> bool:
 	return visuals.any(func(visual: Dictionary) -> bool: return int(visual.get("type", 0)) == layer_type)

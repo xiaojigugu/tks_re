@@ -918,6 +918,12 @@ func warway(map_id: int) -> Dictionary:
 func battle(battle_id: int) -> Dictionary:
 	return battle_records.get(battle_id, {})
 
+## WarData 的 flags 位 1（值 2）表示该战允许战败。原版 43CA64 把必败结果
+## 记为 -1、可败结果记为 -2；剧情 War 对 -2 仍走 Else/后续语句。
+## 例：战编 57「长沙黄忠」与 65「孙尚香」均可败。
+func battle_allows_defeat(battle_id: int) -> bool:
+	return (int(battle(battle_id).get("flags", 0)) & 2) != 0
+
 func battle_map_info(map_id: int) -> Dictionary:
 	var manifest: Array = Assets.load_json("grp/wsc/manifest.json")
 	if manifest == null:

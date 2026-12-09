@@ -257,6 +257,11 @@ func open(id: int, encounter_background: int = 0, random_encounter: bool = false
 	await _show_result(result)
 	if generation != _battle_generation:
 		return -1
+	# 原版 43CA64：WarData.flags 位 1 置位的战败改以 -2 返回（必败为 -1）。
+	# -2 仍播放「战败」，但不会触发必败处理的游戏结束；剧情 War 可走 Else。
+	var final_result := result
+	if result == 0 and GameData.battle_allows_defeat(battle_id):
+		final_result = -2
 	# 战败收尾是**硬切**回大地图：0x43bfe8 末尾 0x43c324 `CMP word[EBP+0x8],0x1;
 	# JNZ 0x43c32b`（非胜利直接返回，不进 43B7FC），录像 578.70s 红幕布+「战败」
 	# 仍在、578.72s 直接是大地图，中间没有黑场。胜利仍保留既有整面淡出：
@@ -268,8 +273,8 @@ func open(id: int, encounter_background: int = 0, random_encounter: bool = false
 	_end_speed_scale()
 	hide()
 	_cleanup()
-	finished.emit(result)
-	return result
+	finished.emit(final_result)
+	return final_result
 
 func cancel() -> void:
 	if not visible and _state == "idle":
