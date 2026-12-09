@@ -31,6 +31,14 @@ const TYPE_ENCOUNTER := 16
 const TYPE_EVENT_OBJECT := 20
 const TYPE_PICKUP := 110
 const TYPE_CHARACTER := 200
+## 原版 sub_408704 依次检查的 (sound_id, trigger_frame) 槽位。
+## 偏移按 DWORD 下标记录；type 20/200 的 Ani 更新命中当前帧时播放 SSF。
+const ANIMATION_SOUND_SLOTS := [
+	[80, 81], [82, 83], [84, 85], [86, 87],
+	[88, 89], [90, 91], [92, 93], [94, 95],
+	[71, 72], [73, 74], [75, 76],
+]
+const ANIMATION_SOUND_MAX := 62
 
 var index: int = -1
 var type: int = 0
@@ -305,6 +313,22 @@ func uses_ani() -> bool:
 	if type == TYPE_CHARACTER:
 		return moving_mode == 1 and ani_block > 0
 	return false
+
+## 原版 sub_408704：实体动画到指定帧时播放 SSF。
+## 仅 type 20/200 使用这组槽位；type 10 等记录的同一区间是门线数据，不能误读。
+func animation_sound_events() -> Array:
+	var events: Array = []
+	if type != TYPE_EVENT_OBJECT and type != TYPE_CHARACTER:
+		return events
+	for slot: Array in ANIMATION_SOUND_SLOTS:
+		var sound_id := _at(raw, int(slot[0]), 0)
+		if sound_id <= 0 or sound_id > ANIMATION_SOUND_MAX:
+			continue
+		events.append({
+			"sound": sound_id,
+			"frame": _at(raw, int(slot[1]), 0),
+		})
+	return events
 
 ## 该实体是否需要「按方向组换帧」（只有 Cha 造型的角色需要）。
 func uses_direction_frames() -> bool:

@@ -197,6 +197,7 @@ func tick_ani(delta: float) -> void:
 func advance_ani_tick() -> void:
 	if animated == null or not _is_ani_mode() or _paused:
 		return
+	_fire_frame_sounds(animated.frame)
 	_advance_ani_frame()
 
 func _advance_ani_frame() -> void:
@@ -210,6 +211,14 @@ func _advance_ani_frame() -> void:
 			next = _ani_end
 	animated.frame = next
 	_sync_ani_frame()
+
+## 原版 sub_408704 在推进帧之前检查当前帧音效槽。
+func _fire_frame_sounds(frame: int) -> void:
+	if record == null:
+		return
+	for event: Dictionary in record.animation_sound_events():
+		if int(event.get("frame", -1)) == frame:
+			Audio.play_story_sfx(int(event.get("sound", -1)))
 
 func set_paused(on: bool) -> void:
 	_paused = on

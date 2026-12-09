@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/story_audio_probe.gd" id="1"]
+[ext_resource type="Script" path="res://features/world/map/FrameSequence.gd" id="2"]
+
+[node name="StoryAudioProbe" type="Node"]
+script = ExtResource("1")
+
+[node name="Sequence" type="Node" parent="."]
+script = ExtResource("2")

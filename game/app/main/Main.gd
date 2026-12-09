@@ -147,6 +147,8 @@ func _on_menu_travel_denied() -> void:
 ## 地图 = 独立场景（`res://features/world/map/scenes/map_NNN.tscn`，全部继承 MapScene.tscn）。
 ## 换地图就是换场景实例：不再对同一个 MapScene 反复 load_scene 改内部状态。
 func _mount_scene(scene_id: int, spawn: Vector2i, direction: int) -> void:
+	# 原版切场景会停掉旧地图留下的长音效，避免拖入新场景。
+	Audio.stop_all_sfx()
 	if battle_ui != null:
 		battle_ui.cancel()
 	if current_map != null and is_instance_valid(current_map):
@@ -223,6 +225,7 @@ func _on_ending_closed() -> void:
 		current_map.queue_free()
 		current_map = null
 	MapScene.clear_navigation_cache()
+	Audio.stop_all_sfx()
 	if game_cursor != null:
 		game_cursor.set_active(false)
 	Audio.stop_bgm()
@@ -239,6 +242,7 @@ func _return_to_title() -> void:
 		current_map.queue_free()
 		current_map = null
 	MapScene.clear_navigation_cache()
+	Audio.stop_all_sfx()
 	# 回到标题就交还系统指针（Cur.JVG 只在有地图时接管）。
 	if game_cursor != null:
 		game_cursor.set_active(false)

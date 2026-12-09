@@ -500,7 +500,7 @@ func _exec_cmd(name: String, args: Array) -> void:
 		"SetWait":
 			await _set_wait(args)
 		"PlaySound":
-			Audio.play_sfx(_arg(args, 0))
+			Audio.play_story_sfx(_arg(args, 0), _arg(args, 1, 0) != 0)
 		"StopSound":
 			Audio.stop_sfx(_arg(args, 0))
 		"PlayMusic":

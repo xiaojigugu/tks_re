@@ -21,6 +21,12 @@ const SHUTDOWN_DRAIN_SECONDS := 2.0
 
 @onready var _sfx: AudioStreamPlayer = %SFX
 var _sfx_playback: AudioStreamPlaybackPolyphonic
+## 剧情/地图实体音效：原版 sub_451C38 在同一 sound_id 上先停再播，
+## 不同 id 可叠加；UI 点击仍走上面的 Polyphonic。
+@onready var _story_sfx: AudioStreamPlayer = %StorySFX
+## voice id → sound_id，只记录剧情/实体音效，供 StopSound 精确停某一路。
+var _story_voices: Dictionary = {}
+var _story_playback: AudioStreamPlaybackPolyphonic
 @onready var _bgm: AudioStreamPlayer = %BGM
 ## voice id → sound_id，用于 StopSound 精确停某一路。
 var _voice_sounds: Dictionary = {}
@@ -45,6 +51,10 @@ func _release_audio() -> void:
 	# Stop voices and release our references before AudioServer shuts down.
 	_sfx.stop()
 	_sfx.stream = null
+	_story_sfx.stop()
+	_story_sfx.stream = null
+	_story_voices.clear()
+	_story_playback = null
 	_bgm.stop()
 	_bgm.stream = null
 	_voice_sounds.clear()
@@ -161,8 +171,28 @@ func play_sfx(sound_id: int) -> void:
 	if voice >= 0:
 		_voice_sounds[voice] = sound_id
 
+## 原版脚本 PlaySound / 实体帧音效（sub_451C38）。
+## 同一 sound_id 先停再播，不同 sound_id 可叠加；第二参数是循环位。
+func play_story_sfx(sound_id: int, loop: bool = false) -> void:
+	if _shutdown_requested or _sfx_muted:
+		return
+	var stream := Assets.load_wav("audio/wav/SSF/%03d.wav" % sound_id)
+	if stream == null:
+		return
+	stop_story_sfx(sound_id)
+	if not _story_sfx.playing:
+		_story_sfx.play()
+		_story_playback = _story_sfx.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if _story_playback == null:
+		return
+	stream = _stream_for_playback(stream, loop)
+	var voice := _story_playback.play_stream(stream)
+	if voice >= 0:
+		_story_voices[voice] = sound_id
+
 ## 原版 StopSound(id)：停掉该音效当前所有在播的 voice。
 func stop_sfx(sound_id: int) -> void:
+	stop_story_sfx(sound_id)
 	if _sfx_playback == null:
 		return
 	for voice in _voice_sounds.keys():
@@ -170,6 +200,41 @@ func stop_sfx(sound_id: int) -> void:
 			continue
 		_sfx_playback.stop_stream(voice)
 		_voice_sounds.erase(voice)
+
+func stop_story_sfx(sound_id: int) -> void:
+	if _story_playback == null:
+		return
+	for voice in _story_voices.keys():
+		if int(_story_voices[voice]) != sound_id:
+			continue
+		_story_playback.stop_stream(voice)
+		_story_voices.erase(voice)
+
+## 原版切场景入口会停掉当前音效，避免长音效拖入下一张地图。
+func stop_all_sfx() -> void:
+	if _story_playback != null:
+		for voice in _story_voices.keys():
+			_story_playback.stop_stream(voice)
+	_story_voices.clear()
+	_story_sfx.stop()
+	_story_playback = null
+	if _sfx_playback != null:
+		for voice in _voice_sounds.keys():
+			_sfx_playback.stop_stream(voice)
+	_sfx.stop()
+	_sfx_playback = null
+	_voice_sounds.clear()
+
+func _stream_for_playback(stream: AudioStream, loop: bool) -> AudioStream:
+	if not loop or not (stream is AudioStreamWAV):
+		return stream
+	var wav := (stream as AudioStreamWAV).duplicate() as AudioStreamWAV
+	var frames := int(round(wav.get_length() * wav.mix_rate))
+	if frames > 0:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = frames
+	return wav
 
 func _find_sfx(sound_id: int) -> AudioStream:
 	var file_name := "%03d.wav" % sound_id
@@ -207,11 +272,13 @@ func set_sfx_muted(muted: bool) -> void:
 	_sfx_muted = muted
 	# 已开始播放的 voice 不受 `play_sfx` 的早退保护，必须同步把通道压到 -80dB。
 	_apply_volume(_sfx, _sfx_volume)
+	_apply_volume(_story_sfx, _sfx_volume)
 
 ## 原版音量档位 1..5（存档 var 1/2），每档 3dB。
 func set_sfx_volume(volume: int) -> void:
 	_sfx_volume = clampi(volume, 1, 5)
 	_apply_volume(_sfx, _sfx_volume)
+	_apply_volume(_story_sfx, _sfx_volume)
 
 func set_bgm_volume(volume: int) -> void:
 	_bgm_volume = clampi(volume, 1, 5)

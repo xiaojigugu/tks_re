@@ -1,9 +1,12 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://core/audio/Audio.gd" id="1_audio"]
 
 [sub_resource type="AudioStreamPolyphonic" id="AudioStreamPolyphonic_sfx"]
 polyphony = 32
+
+[sub_resource type="AudioStreamPolyphonic" id="AudioStreamPolyphonic_story"]
+polyphony = 16
 
 [node name="Audio" type="Node"]
 script = ExtResource("1_audio")
@@ -11,6 +14,10 @@ script = ExtResource("1_audio")
 [node name="SFX" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
 stream = SubResource("AudioStreamPolyphonic_sfx")
+
+[node name="StorySFX" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = SubResource("AudioStreamPolyphonic_story")
 
 [node name="BGM" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
