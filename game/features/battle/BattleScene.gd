@@ -4895,12 +4895,20 @@ func _special_skill(caster: Dictionary, target: Dictionary, skill_id: int, swap_
 ## 合击(44) / 引导射击(75)：联合队友对同一目标出手。
 func _joint_attack(caster: Dictionary, target: Dictionary, adjacent_only: bool) -> void:
 	var partners: Array = [caster]
-	for unit in _living_allies() if bool(caster["ally"]) else _living_enemies():
+	var side: Array = _living_allies() if bool(caster["ally"]) else _living_enemies()
+	for unit in side:
 		if unit == caster:
 			continue
 		if adjacent_only and _grid_dist(caster["cell"], unit["cell"]) > 1:
 			continue
 		partners.append(unit)
+	if adjacent_only and not partners.any(func(unit: Dictionary) -> bool:
+			return bool(unit.get("is_pet", false))):
+		for unit in side:
+			if unit == caster or not bool(unit.get("is_pet", false)):
+				continue
+			if not partners.has(unit):
+				partners.append(unit)
 	_popup(caster, "%d 人合击" % partners.size(), GOLD)
 	for partner in partners:
 		if not bool(target["alive"]):
