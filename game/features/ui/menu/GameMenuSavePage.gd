@@ -128,7 +128,8 @@ func _draw_save_page_handpainted() -> void:
 
 func _draw_page_tabs() -> void:
 	for page in 3:
-		var tab_rect := Rect2(478 + page * 29, 15, 26, 19)
+		var tab_rect := Rect2(SAVE_TAB_X + page * SAVE_TAB_STEP, SAVE_TAB_Y,
+			SAVE_TAB_W, SAVE_TAB_H)
 		_paint_asset("tab_selected" if page == _state.save_page else "tab_0",
 			tab_rect)
 		_paint_centered_text(str(page + 1), tab_rect.position + tab_rect.size * 0.5,

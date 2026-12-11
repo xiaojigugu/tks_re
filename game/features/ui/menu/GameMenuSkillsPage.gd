@@ -182,16 +182,17 @@ func _draw_skills_handpainted() -> void:
 
 	_paint_page("技 能", "技能 · %s" % _actor_name(),
 		"seal_party")
-	_paint_text("技能点", Vector2(360, 83), 10,
+	_paint_text("技能点", Vector2(360, 76), 10,
 		HandpaintedUI.INK_SOFT, "body")
-	_paint_text("%d" % int(character.get("jp", 0)), Vector2(410, 83),
+	_paint_text("%d" % int(character.get("jp", 0)), Vector2(410, 76),
 		13, HandpaintedUI.CINNABAR, "number")
 
 	for i in 4:
-		var rect := Rect2(219 + 42 * i, 98, 42, 42)
+		var rect := Rect2(SKILL_TAB_X + SKILL_TAB_STEP * i, SKILL_TAB_Y,
+			SKILL_TAB_W, SKILL_TAB_H)
 		_paint_asset("cat_tab_selected" if _state.skill_focus == i
 			else "cat_tab_%d" % i, rect)
-		_paint_mu_icon(58 + i, Rect2(rect.position + Vector2(8, 8),
+		_paint_mu_icon(58 + i, Rect2(rect.position + Vector2(7, 8),
 			Vector2(26, 26)))
 
 	_paint_card(Rect2(151, 142, 280, 306))

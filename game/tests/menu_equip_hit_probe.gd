@@ -173,7 +173,7 @@ func _run() -> void:
 	menu.open("equip")
 
 	# ---- 10. 装备页三个分类页签可点击（BUG：命中表里原先没有它们）----
-	# 页签几何 = (230 + 61*i, 51, 56, 24)，与 _draw_equip 的 _draw_category_tabs 同源。
+	# 手绘页签几何 = (230 + 61*i, 51, 59, 24)，与 GameMenuPage 的共享常量同源。
 	menu._detail_item = -1
 	menu._equip_detail_held = false
 	menu._equip_slot = 0

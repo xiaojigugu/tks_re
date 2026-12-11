@@ -533,6 +533,7 @@ godot --headless --path game tests/tkact_action_probe.tscn
 godot --headless --path game tests/battle_fidelity_round2_probe.tscn
 godot --headless --path game tests/menu_journal_probe.tscn
 godot --headless --path game tests/menu_detail_drag_probe.tscn
+godot --headless --path game tests/menu_spacing_probe.tscn
 ```
 
 战斗格子和技能结算可以使用以下探针：

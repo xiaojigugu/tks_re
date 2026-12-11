@@ -10,7 +10,7 @@ const DESTINATIONS := [
 ]
 const CHOICE_ORIGINS := [
 	Vector2(315, 217), Vector2(448, 217),
-	Vector2(315, 247), Vector2(448, 247),
+	Vector2(315, 251), Vector2(448, 251),
 ]
 
 static func choice_at(pos: Vector2) -> int:

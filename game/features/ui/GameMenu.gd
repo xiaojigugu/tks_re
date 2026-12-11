@@ -515,7 +515,7 @@ func _pet_roster_at(pos: Vector2) -> int:
 		step = 27.0
 	for row in mini(GameState.pets.size(), PetRoster.MAX_PETS):
 		var rect := Rect2(10, top + row * step,
-			114, 27)
+			114, 30)
 		if rect.has_point(pos):
 			return row
 	return -1
@@ -546,18 +546,14 @@ func _equipment_slot_at(pos: Vector2) -> int:
 
 ## 装备页三个分类页签（武器/防具/飾品）：GameMenuEquipmentPage._draw_equip() 用
 ## `_draw_category_tabs(["武器","防具","飾品"], slot_index, 230, 51)` 绘制，
-## 每格 56x24、水平间距 61，所以 i 号页签矩形 = (230+61*i, 51, 56, 24)。
+## 手绘版每格 59x24、步距 61（2px 缝），所以 i 号页签矩形 =
+## (230+61*i, 51, 59, 24)。
 ## BUG：命中表原先完全没有这三个页签，点"防具"页签 `_equip_slot` 不变。
-const EQUIP_TAB_X := 230.0
-const EQUIP_TAB_Y := 51.0
-const EQUIP_TAB_W := 56.0
-const EQUIP_TAB_H := 24.0
-const EQUIP_TAB_STEP := 61.0
-
 func _equip_tab_at(pos: Vector2) -> int:
 	for i in 3:
-		var rect := Rect2(EQUIP_TAB_X + EQUIP_TAB_STEP * i, EQUIP_TAB_Y,
-			EQUIP_TAB_W, EQUIP_TAB_H)
+		var rect := Rect2(GameMenuPage.EQUIP_TAB_X
+			+ GameMenuPage.EQUIP_TAB_STEP * i, GameMenuPage.EQUIP_TAB_Y,
+			GameMenuPage.EQUIP_TAB_W, GameMenuPage.EQUIP_TAB_H)
 		if rect.has_point(pos):
 			return i
 	return -1
@@ -1249,15 +1245,13 @@ func _on_equip_click(pos: Vector2) -> void:
 		Audio.play_sfx(EQUIP_CONFIRM_SFX)
 		_refresh_pages()
 
-## 队伍页四类页签：sub_41A080 `frame(50+i) @ (60*i+215, 56)`，帧宽 62、高 30。
-const PARTY_TAB_X := 215.0
-const PARTY_TAB_Y := 56.0
-const PARTY_TAB_W := 62.0
-const PARTY_TAB_H := 30.0
-
+## 队伍页四类页签：sub_41A080 `frame(50+i) @ (60*i+215, 56)`，帧宽 62、高 30；
+## 手绘版收窄到 58，留出和顶部页签一致的 2px 缝。
 func _party_tab_at(pos: Vector2) -> int:
 	for i in 4:
-		if Rect2(PARTY_TAB_X + 60.0 * i, PARTY_TAB_Y, PARTY_TAB_W, PARTY_TAB_H).has_point(pos):
+		if Rect2(GameMenuPage.PARTY_TAB_X
+				+ GameMenuPage.PARTY_TAB_STEP * i, GameMenuPage.PARTY_TAB_Y,
+				GameMenuPage.PARTY_TAB_W, GameMenuPage.PARTY_TAB_H).has_point(pos):
 			return i
 	return -1
 
@@ -1463,7 +1457,12 @@ func _activate() -> void:
 	if _page == 1:
 		_on_skill_click(Vector2(310, 31 * (_skill_row - _skill_scroll) + 145))
 	elif _page == 2:
-		_on_item_click(Vector2(285, 31 * (_item_row - _item_scroll) + 105))
+		if _sprites != null and _sprites.handpainted != null:
+			# 手绘物品列表的行距是 27、行心从 157.5 起；键盘/手柄确认
+			# 必须走同一份几何，否则会落到列表上方的分类签区域。
+			_on_item_click(Vector2(285, 27 * (_item_row - _item_scroll) + 157.5))
+		else:
+			_on_item_click(Vector2(285, 31 * (_item_row - _item_scroll) + 105))
 	elif _page == 3:
 		_on_equip_click(Vector2(265, 31 * (_equip_row - _equip_scroll) + 85))
 	elif _page == 4 and _is_pet_selected():

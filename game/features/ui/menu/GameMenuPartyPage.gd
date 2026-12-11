@@ -130,7 +130,8 @@ func _draw_party_handpainted() -> void:
 		"seal_party")
 	var labels := ["团 队", "记 事", "功 绩", "历 史"]
 	for i in 4:
-		var rect := Rect2(215 + 60 * i, 56, 62, 30)
+		var rect := Rect2(PARTY_TAB_X + PARTY_TAB_STEP * i, PARTY_TAB_Y,
+			PARTY_TAB_W, PARTY_TAB_H)
 		var selected := _state.team_tab == i
 		_paint_asset("tab_selected" if selected else "tab_%d" % i, rect)
 		_paint_centered_text(labels[i], rect.position + rect.size * 0.5, 11,

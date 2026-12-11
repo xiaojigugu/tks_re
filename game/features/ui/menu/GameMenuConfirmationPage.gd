@@ -46,7 +46,7 @@ func _draw_handpainted() -> void:
 		detail = "装备返还，培养消耗不返还。"
 	_paint_text(title, Vector2(264, 180), 16, HandpaintedUI.INK,
 		"title", true)
-	_paint_text(detail, Vector2(264, 197), 10,
+	_paint_text(detail, Vector2(264, 194), 10,
 		HandpaintedUI.INK_SOFT, "body")
 	_paint_paper_button(PAINTED_CONFIRM_RECT, "确 定",
 		_state.confirmation_choice == 0, 12)

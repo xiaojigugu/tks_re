@@ -20,9 +20,36 @@ const PAINTED_PAGE_RECT := Rect2(133, 55, 500, 403)
 const ROSTER_CHAR_TOP := 118.0
 const ROSTER_CHAR_STEP := 32.0
 const ROSTER_PET_TOP := 333.0
-const ROSTER_PET_STEP := 36.0
+const ROSTER_PET_STEP := 40.0
 const SKILL_SLOT_TOP := 95.0
 const SKILL_SLOT_STEP := 35.0
+
+## 二级页签统一留 2px 缝，和顶部主菜单页签的间距一致。
+const ITEM_TAB_X := 153.0
+const ITEM_TAB_Y := 120.0
+const ITEM_TAB_W := 51.0
+const ITEM_TAB_H := 20.0
+const ITEM_TAB_STEP := 53.0
+const SKILL_TAB_X := 219.0
+const SKILL_TAB_Y := 98.0
+const SKILL_TAB_W := 40.0
+const SKILL_TAB_H := 42.0
+const SKILL_TAB_STEP := 42.0
+const EQUIP_TAB_X := 230.0
+const EQUIP_TAB_Y := 51.0
+const EQUIP_TAB_W := 59.0
+const EQUIP_TAB_H := 24.0
+const EQUIP_TAB_STEP := 61.0
+const PARTY_TAB_X := 215.0
+const PARTY_TAB_Y := 56.0
+const PARTY_TAB_W := 58.0
+const PARTY_TAB_H := 30.0
+const PARTY_TAB_STEP := 60.0
+const SAVE_TAB_X := 478.0
+const SAVE_TAB_Y := 15.0
+const SAVE_TAB_W := 27.0
+const SAVE_TAB_H := 19.0
+const SAVE_TAB_STEP := 29.0
 
 func _ready() -> void:
 	_ensure_portrait_layer()
@@ -331,7 +358,7 @@ func _draw_handpainted_roster(selected_index: int,
 		_paint_text(GameData.character_name(member_id), Vector2(43, row_y + 1),
 			11 if selected else 10, name_color, "title", false, selected)
 		_paint_text("生 %d  内 %d" % [int(member.get("hp", 0)),
-			int(member.get("mp", 0))], Vector2(43, row_y + 14), 8,
+			int(member.get("mp", 0))], Vector2(43, row_y + 16), 8,
 			HandpaintedUI.INK_SOFT if enabled else Color("#7F7969"), "number")
 
 	_paint_divider(Vector2(66, 309), 92, 0.52)
@@ -353,13 +380,13 @@ func _draw_handpainted_roster(selected_index: int,
 		var active := int(pet.get("pet_uid", -1)) == GameState.active_pet_uid
 		var meta_color := HandpaintedUI.PAPER if selected else Color("#C9B99B")
 		_paint_text("Lv.%d" % int(pet.get("level", 1)),
-			Vector2(39, row_y + 9), 7,
+			Vector2(39, row_y + 10), 7,
 			meta_color, "number")
 		if active:
-			_paint_text("跟随", Vector2(72, row_y + 9), 7,
+			_paint_text("跟随", Vector2(72, row_y + 10), 7,
 				HandpaintedUI.GOLD_BRIGHT, "number")
 		_paint_text("生 %d  内 %d" % [int(pet.get("hp", 0)),
-			int(pet.get("mp", 0))], Vector2(39, row_y + 17), 7,
+			int(pet.get("mp", 0))], Vector2(39, row_y + 19), 7,
 			meta_color, "number")
 
 func _paint_mu_icon(frame: int, rect: Rect2,

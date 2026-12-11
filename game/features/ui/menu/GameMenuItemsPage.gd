@@ -81,7 +81,8 @@ func _draw_items_handpainted() -> void:
 	var categories := ["药 品", "道 具", "武 器", "防 具", "饰 品", "特 殊"]
 	for index in categories.size():
 		var selected := index == _state.item_category
-		var rect := Rect2(153 + index * 53.0, 120, 53, 20)
+		var rect := Rect2(ITEM_TAB_X + index * ITEM_TAB_STEP, ITEM_TAB_Y,
+			ITEM_TAB_W, ITEM_TAB_H)
 		_paint_asset("cat_tab_selected" if selected else "cat_tab_%d" % index, rect)
 		_paint_centered_text(categories[index], rect.position + rect.size * 0.5,
 			10, HandpaintedUI.GOLD_BRIGHT if selected else HandpaintedUI.INK,

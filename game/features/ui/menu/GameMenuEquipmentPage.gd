@@ -23,7 +23,8 @@ func _draw_pet_equipment() -> void:
 	if _sprites != null and _sprites.handpainted != null:
 		_paint_page("装 备", "灵兽 · %s" % _actor_name(), "seal_party")
 		for i in 3:
-			var rect := Rect2(230 + 61 * i, 51, 56, 24)
+			var rect := Rect2(EQUIP_TAB_X + EQUIP_TAB_STEP * i,
+				EQUIP_TAB_Y, EQUIP_TAB_W, EQUIP_TAB_H)
 			_paint_asset("cat_tab_selected" if _state.equip_slot == i else "cat_tab_%d" % i, rect)
 			_paint_centered_text(["护 腕", "护 甲", "项 圈"][i], rect.position + rect.size * 0.5, 10,
 				HandpaintedUI.GOLD_BRIGHT if _state.equip_slot == i else HandpaintedUI.INK, "body")
@@ -143,7 +144,8 @@ func _draw_equip_handpainted() -> void:
 	var slot_index: int = _state.equip_slot if _state.equip_slot != 3 else 2
 	var categories := ["武 器", "防 具", "饰 品"]
 	for i in 3:
-		var rect := Rect2(230 + 61 * i, 51, 56, 24)
+		var rect := Rect2(EQUIP_TAB_X + EQUIP_TAB_STEP * i, EQUIP_TAB_Y,
+			EQUIP_TAB_W, EQUIP_TAB_H)
 		_paint_asset("cat_tab_selected" if slot_index == i
 			else "cat_tab_%d" % i, rect)
 		_paint_centered_text(categories[i],
