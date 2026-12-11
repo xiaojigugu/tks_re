@@ -1,9 +1,10 @@
 extends "res://features/ui/minigames/MinigameBoard.gd"
 ## 旋转拼图，MG_rotate块号=图案×4+旋转。
-## 原版 sub_42D3A4，MG_rotate.JVG 36块=9图案×4旋转，全部旋转0即胜。
+## 原版 sub_42D3A4，MG_rotate.JVG 36块=9图案×4旋转，正向帧均为3。
 
 const T6_SYMBOLS := ["乾", "兑", "离", "震", "巽", "坎", "艮", "坤", "中"]
 const T6_ARROWS := ["↑", "→", "↓", "←"]
+const T6_UPRIGHT_ROTATION := 3
 
 var _t6_rot: Array = []
 var _t6_sym: Array = []
@@ -82,7 +83,7 @@ func _t6_refresh() -> void:
 
 func _t6_solved() -> bool:
 	for value in _t6_rot:
-		if int(value) != 0:
+		if int(value) != T6_UPRIGHT_ROTATION:
 			return false
 	return true
 

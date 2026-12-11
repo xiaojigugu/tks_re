@@ -218,7 +218,7 @@ func _ready() -> void:
 				board.call("_t6_left", 0)
 				board.call("_t6_left", 1)
 				output.t6_swap = [board.get("_t6_rot").duplicate(), board.get("_t6_sym").duplicate()]
-				board.set("_t6_rot", [3,0,0,0,0,0,0,0,0])
+				board.set("_t6_rot", [2,3,3,3,3,3,3,3,3])
 				var click := InputEventMouseButton.new()
 				click.pressed = true
 				click.button_index = MOUSE_BUTTON_RIGHT
