@@ -237,11 +237,11 @@ func _draw_skills_handpainted() -> void:
 	_paint_section_label("技能槽", Vector2(451, 76), 70)
 	var slots: Array = character.get("skill_slots", [])
 	for i in 6:
-		var row_y := 82.0 + 35.0 * i
-		var row_center_y := row_y - 1.0
+		var row_center_y := SKILL_SLOT_TOP + SKILL_SLOT_STEP * i
 		if _state.skill_focus == i + 4:
 			_paint_asset("brush_selected_row",
-				Rect2(445, row_y - 14, 173, 27), Color(1, 1, 1, 0.72))
+				Rect2(445, row_center_y - 13, 173, 27),
+				Color(1, 1, 1, 0.72))
 		_paint_mu_icon(SKILL_SLOT_ICONS[i],
 			Rect2(446, row_center_y - 10, 20, 20))
 		var skill_id := int(slots[i]) if i < slots.size() else -1

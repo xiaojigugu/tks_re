@@ -521,9 +521,10 @@ func _pet_roster_at(pos: Vector2) -> int:
 	return -1
 
 func _skill_slot_at(pos: Vector2) -> int:
-	if pos.x < 440 or pos.x > 620 or pos.y < 65:
+	var top := GameMenuPage.SKILL_SLOT_TOP - 16.0
+	if pos.x < 440 or pos.x > 620 or pos.y < top:
 		return -1
-	var slot := int((pos.y - 65) / 35)
+	var slot := int((pos.y - top) / GameMenuPage.SKILL_SLOT_STEP)
 	if slot < 0 or slot >= 6:
 		return -1
 	return slot

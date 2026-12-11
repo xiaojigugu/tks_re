@@ -21,6 +21,21 @@ func _ready() -> void:
 		await get_tree().process_frame
 	menu.open("status")
 	await get_tree().process_frame
+	var pet_species := BeastCatalog.species(140)
+	var pet_portrait_id := int(GameData.warpc(int(pet_species.get("warpc_id", -1))).get(
+		"portrait", -1))
+	_check("pet_portrait_texture", GameData.portrait_texture(pet_portrait_id,
+		GameData.PORTRAIT_FA_SMALL) != null, true)
+	if menu._sprites.handpainted != null:
+		var chrome_layer = menu._chrome._portrait_layer
+		_check("pet_roster_portrait_layer", chrome_layer != null, true)
+		if chrome_layer != null:
+			var portrait_count: int = chrome_layer._entries.size()
+			_check("pet_roster_portrait_count", portrait_count, 1)
+			menu._chrome.queue_redraw()
+			await get_tree().process_frame
+			_check("pet_roster_portrait_no_accumulation",
+				chrome_layer._entries.size(), portrait_count)
 	var pet_roster_y := GameMenuPage.ROSTER_PET_TOP \
 		if menu._sprites.handpainted != null else 378.0
 	_check("six_menu_pages", GameMenu.PAGE_KEYS, ["status", "skills", "items", "equip", "party", "system"])

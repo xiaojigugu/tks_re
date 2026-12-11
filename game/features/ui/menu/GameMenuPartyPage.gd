@@ -148,10 +148,11 @@ func _draw_pet_party_handpainted() -> void:
 	var pet := _selected_pet()
 	var stats := PetRoster.stats(pet)
 	var species := BeastCatalog.species(int(pet.get("species_id", -1)))
-	_paint_page("队 伍", "灵兽管理 · %s" % _actor_name(), "seal_party")
+	_paint_page("队 伍", "", "seal_party")
 	_paint_card(Rect2(145, 100, 480, 340))
 	_paint_text("灵兽管理", Vector2(164, 126), 15, HandpaintedUI.INK, "title", true)
-	_paint_portrait(_portrait_frame(int(species.get("warpc_id", -1))), Rect2(166, 151, 88, 88))
+	_paint_pet_portrait(int(pet.get("species_id", -1)),
+		Rect2(164, 148, 84, 84))
 	_paint_text(String(pet.get("display_name", "灵兽")), Vector2(270, 162), 17,
 		HandpaintedUI.INK, "title", true)
 	_paint_text("%s  ·  Lv.%d" % [String(species.get("name", "灵兽")), int(pet.get("level", 1))],
@@ -179,16 +180,30 @@ func _draw_pet_party_handpainted() -> void:
 		_paint_paper_button(rect, labels_by_action[index], selected, 10)
 	_paint_card(Rect2(466, 116, 145, 282))
 	_paint_section_label("已收服", Vector2(480, 138), 72)
-	for index in GameState.pets.size():
+	var shown_pets := mini(GameState.pets.size(), PetRoster.MAX_PETS)
+	for index in shown_pets:
 		var entry: Dictionary = GameState.pets[index]
-		var y := 164.0 + 58.0 * index
+		var entry_stats := PetRoster.stats(entry)
+		var y := 166.0 + 70.0 * index
 		var active := int(entry.get("pet_uid", -1)) == GameState.active_pet_uid
-		_paint_row_text(String(entry.get("display_name", "灵兽")), 480, y, 10,
+		_paint_pet_portrait(int(entry.get("species_id", -1)),
+			Rect2(480, y - 8, 26, 26))
+		_paint_row_text(String(entry.get("display_name", "灵兽")), 512, y, 10,
 			HandpaintedUI.CINNABAR if active else HandpaintedUI.INK, "title", index == _state.pet_index)
 		_paint_row_text("Lv.%d%s" % [int(entry.get("level", 1)), " · 跟随" if active else ""],
-			480, y + 19, 9, HandpaintedUI.INK_SOFT, "number")
+			512, y + 14, 8, HandpaintedUI.INK_SOFT, "number")
+		_paint_row_text("生命 %d/%d" % [int(entry.get("hp", 0)),
+			int(entry_stats.get("max_hp", 1))], 512, y + 27, 8,
+			HandpaintedUI.JADE, "number")
+		_paint_row_text("内力 %d/%d" % [int(entry.get("mp", 0)),
+			int(entry_stats.get("max_mp", 0))], 512, y + 39, 8,
+			Color("#668C91"), "number")
+	var footer_y := maxf(356.0, 166.0 + 70.0 * float(shown_pets))
 	_paint_text("灵兽数 %d/%d" % [GameState.pets.size(), PetRoster.MAX_PETS],
-		Vector2(480, 356), 9, HandpaintedUI.INK_SOFT, "body")
+		Vector2(480, footer_y), 9, HandpaintedUI.INK_SOFT, "body")
+	# 页眉在卡片之前绘制，副标题必须最后补上，否则被卡片顶边遮住。
+	_paint_text("灵兽管理 · %s" % _actor_name(), Vector2(153, 107), 10,
+		HandpaintedUI.INK_SOFT, "body")
 
 func _draw_pet_party_legacy() -> void:
 	var pet := _selected_pet()

@@ -17,10 +17,12 @@ var _portrait_layer: Variant
 
 const MENU_TEXT_SCALE := 0.8
 const PAINTED_PAGE_RECT := Rect2(133, 55, 500, 403)
-const ROSTER_CHAR_TOP := 107.0
+const ROSTER_CHAR_TOP := 118.0
 const ROSTER_CHAR_STEP := 32.0
-const ROSTER_PET_TOP := 329.0
-const ROSTER_PET_STEP := 31.0
+const ROSTER_PET_TOP := 333.0
+const ROSTER_PET_STEP := 36.0
+const SKILL_SLOT_TOP := 95.0
+const SKILL_SLOT_STEP := 35.0
 
 func _ready() -> void:
 	_ensure_portrait_layer()
@@ -281,8 +283,25 @@ func _paint_portrait(frame: int, rect: Rect2,
 		return
 	draw_texture_rect(image, rect, false, modulate)
 
+## 灵兽头像来自 Fa 图集（WarPC.portrait），不能用肖像编号 +211 当 Mu 帧号。
+func _paint_pet_portrait(species_id: int, rect: Rect2,
+		modulate: Color = Color.WHITE) -> void:
+	var species := BeastCatalog.species(species_id)
+	if species.is_empty():
+		return
+	var portrait_id := int(GameData.warpc(int(species.get("warpc_id", -1))).get(
+		"portrait", -1))
+	if portrait_id < 0:
+		return
+	var texture := GameData.portrait_texture(portrait_id,
+		GameData.PORTRAIT_FA_SMALL)
+	if texture == null:
+		return
+	_ensure_portrait_layer().add_entry(texture, rect, modulate)
+
 func _draw_handpainted_roster(selected_index: int,
 		allowed: Callable = Callable(), selected_is_pet: bool = false) -> void:
+	_portrait_begin()
 	_paint_nine("roster_board", Rect2(8, 53, 119, 387), 80)
 	_paint_text("同 行", Vector2(18, 78), 18, HandpaintedUI.GOLD_BRIGHT,
 		"title", true)
@@ -315,8 +334,8 @@ func _draw_handpainted_roster(selected_index: int,
 			int(member.get("mp", 0))], Vector2(43, row_y + 14), 8,
 			HandpaintedUI.INK_SOFT if enabled else Color("#7F7969"), "number")
 
-	_paint_divider(Vector2(66, 305), 92, 0.52)
-	_paint_text("灵 兽", Vector2(16, 316), 9, HandpaintedUI.CINNABAR,
+	_paint_divider(Vector2(66, 309), 92, 0.52)
+	_paint_text("灵 兽", Vector2(16, 320), 9, HandpaintedUI.CINNABAR,
 		"title")
 	for row in mini(GameState.pets.size(), PetRoster.MAX_PETS):
 		var pet: Dictionary = GameState.pets[row]
@@ -325,18 +344,23 @@ func _draw_handpainted_roster(selected_index: int,
 		if selected:
 			_paint_asset("brush_selected_row",
 				Rect2(10, row_y - 3, 114, 27), Color(1, 1, 1, 0.7))
-		var species := BeastCatalog.species(int(pet.get("species_id", -1)))
-		_paint_portrait(_portrait_frame(int(species.get("warpc_id", -1))),
-			Rect2(13, row_y, 20, 20))
+		_paint_pet_portrait(int(pet.get("species_id", -1)),
+			Rect2(12, row_y - 1, 22, 22))
 		var name_color := HandpaintedUI.GOLD_BRIGHT \
 			if selected else HandpaintedUI.PAPER
 		_paint_text(String(pet.get("display_name", "灵兽")),
-			Vector2(39, row_y + 1), 9, name_color, "title", false, selected)
+			Vector2(39, row_y - 1), 9, name_color, "title", false, selected)
 		var active := int(pet.get("pet_uid", -1)) == GameState.active_pet_uid
-		_paint_text("跟随" if active else "Lv.%d" % int(pet.get("level", 1)),
-			Vector2(39, row_y + 13), 8,
-			HandpaintedUI.CINNABAR if active else HandpaintedUI.INK_SOFT,
-			"number")
+		var meta_color := HandpaintedUI.PAPER if selected else Color("#C9B99B")
+		_paint_text("Lv.%d" % int(pet.get("level", 1)),
+			Vector2(39, row_y + 9), 7,
+			meta_color, "number")
+		if active:
+			_paint_text("跟随", Vector2(72, row_y + 9), 7,
+				HandpaintedUI.GOLD_BRIGHT, "number")
+		_paint_text("生 %d  内 %d" % [int(pet.get("hp", 0)),
+			int(pet.get("mp", 0))], Vector2(39, row_y + 17), 7,
+			meta_color, "number")
 
 func _paint_mu_icon(frame: int, rect: Rect2,
 		modulate: Color = Color.WHITE) -> void:
