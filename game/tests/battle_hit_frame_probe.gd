@@ -47,6 +47,7 @@ func _ready() -> void:
 	_battle.show()
 	_battle.black_fade.hide()
 	await _run()
+	await _check_multi_hit_popups()
 	print("BATTLE_HIT_FRAME ", "PASS" if _errors == 0 else "FAIL",
 		" checks=", _checks, " errors=", _errors)
 	await Audio.shutdown()
@@ -152,6 +153,51 @@ func _run() -> void:
 		print("[hit-frame] action %d frames took %.3fs (%.1f ms/frame)" % [total, elapsed, per_frame*1000.0])
 		_check(per_frame >= 0.050 and per_frame <= 0.120,
 			"action playback follows the original frame clock (got %.1f ms/frame)" % (per_frame*1000.0))
+
+func _check_multi_hit_popups() -> void:
+	await get_tree().create_timer(1.2).timeout
+	var caster: Dictionary = _battle.allies[0]
+	var target: Dictionary = _battle.enemies[0]
+	target["hp"] = 9999
+	target["alive"] = true
+	var action := _battle._prepare_attack_action(caster, 50)
+	var skill_events: Array = []
+	_battle._resolve_skill_effects(caster, target, {
+		"id": 50, "name": "连击", "atk_type": 0,
+		"shape": {"hp_damage": 2050, "exec_flags": 4},
+	}, action, skill_events)
+	_check(int(action.get("damage_segments", 0)) == 2,
+		"two-hit skills carry their segment count into the damage display")
+	BattleDamageText.clear(_battle.hud_root)
+	var events: Array = []
+	_battle._queue_damage_events(events, {"damage_segments": 2}, target, 121)
+	_battle._fire_action_events(events, 0, true)
+	var layer: Node2D = BattleDamageText._layer
+	var records: Array = layer.records()
+	_check(records.size() == 2, "two-hit damage creates two number records")
+	var total := 0
+	for record in records:
+		total += int(record["damage"])
+	_check(total == 121, "displayed damage segments sum to the resolved damage")
+	var first: Dictionary = records[0]
+	var second: Dictionary = records[1]
+	var first_right := int(first["x_off"]) + int(first["index"]) + int(first["wide"]) \
+		+ String(first["text"]).length() * BattleDamageText.GLYPH_SIZE
+	var second_left := int(second["x_off"]) + int(second["index"]) + int(second["wide"])
+	_check(second_left - first_right >= 8, "damage numbers have an eight-pixel gap")
+	var counter := _battle._popup(target, "反击", Color.YELLOW)
+	var status := _battle._popup(target, "碎甲", Color.ORANGE)
+	for frame in BattleFloatText.FRAME_COUNT:
+		for other_frame in BattleFloatText.FRAME_COUNT:
+			_check(counter.frame_position(frame).y - status.frame_position(other_frame).y
+				>= BattleFloatText.LABEL_HEIGHT + 8.0,
+				"simultaneous prompts stay separated throughout their bounce")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/sanguo_battle_popup_spacing.png")
+	BattleDamageText.clear(_battle.hud_root)
+	_battle._popup_damage(target, 40, {"damage_segments": 4})
+	_check(layer.active_count() == 4, "four-hit damage preserves four independent numbers")
 
 ## 重新起一次攻击，逐帧检查 first_event 之前飘字队列为空。
 func _check_no_early_number(attacker: Dictionary, target: Dictionary, first_event: int) -> void:

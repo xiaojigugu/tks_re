@@ -40,11 +40,10 @@ extends Node2D
 ##   2. 原版 X/Y 减去 `0x8242A8/0x8242AC` 相机滚动；重制版战斗固定 640×480
 ##      不滚动，等价于滚动量恒为 0。
 ##   3. 原版把一次技能的多段伤害在**同一次结算**里连续入队（0x441CBE~0x441D48
-##      的循环），因此会按颜色合并成「27 红 + 13 品红」两个数；重制版的技能
-##      分段仍按 TKAct 事件帧延迟触发（`_queue_damage_events`），各段之间队列
-##      已空、序号归零，所以显示为各自独立的红数字。合并规则本身已按原版
-##      实现（同一批入队时能正确合并），差异只在重制版的延迟触发表，属于
-##      战斗事件时序的既有偏差，时序列对齐后自动消失。
+##      的循环），并按颜色合并成「27 红 + 13 品红」两个数；重制版改为**每段各显
+##      一条数字**（`push(..., merge_damage=false)`），并把同单位的数字横向排开
+##      避免叠字——这是按玩家可见性要求对原版合并语义的刻意偏离。合并规则本身
+##      仍保留在 `push` 里供探针与原版对照使用。
 
 ## 0x433E2B/0x433E89 `PUSH 0x18`：FSIZE = 24。
 const GLYPH_SIZE := 24
@@ -119,7 +118,7 @@ static func popup(hud: CanvasItem, unit_node: Node2D, sprite: Sprite2D, damage: 
 		color_index: int = -1) -> int:
 	if hud == null or unit_node == null:
 		return -1
-	return ensure(hud).push(unit_node, sprite, damage, color_index)
+	return ensure(hud).push(unit_node, sprite, damage, color_index, false)
 
 
 ## 丢弃所有还没飘完的数字（`sub_4400DC` 0x4400F6 `MOV word[0x009E028A],0`）。
@@ -140,7 +139,8 @@ func clear_all() -> void:
 	queue_redraw()
 
 
-func push(unit_node: Node2D, sprite: Sprite2D, damage: int, color_index: int) -> int:
+func push(unit_node: Node2D, sprite: Sprite2D, damage: int, color_index: int,
+		merge_damage: bool = true) -> int:
 	var is_miss := damage < 0
 	if is_miss:
 		color_index = PALETTE_MISS
@@ -156,12 +156,20 @@ func push(unit_node: Node2D, sprite: Sprite2D, damage: int, color_index: int) ->
 		var existing := int(record["damage"])
 		if existing == -1 and damage == -1:
 			return int(record["index"])
-		if existing >= 0 and damage >= 0:
+		if merge_damage and existing >= 0 and damage >= 0:
 			record["damage"] = existing + damage
 			record["text"] = str(existing + damage)
 			record["wide"] = _wide_shift(existing + damage)
 			queue_redraw()
 			return int(record["index"])
+	var x_offset := _rng.randi_range(0, X_JITTER - 1) + X_JITTER_BIAS
+	for record in _records:
+		if record["node"] != unit_node:
+			continue
+		var glyph_width := GLYPH_SIZE / 2 if bool(record["miss"]) else GLYPH_SIZE
+		var right := int(record["x_off"]) + int(record["index"]) + int(record["wide"]) \
+			+ String(record["text"]).length() * glyph_width
+		x_offset = maxi(x_offset, right + 8 - _burst_index - _wide_shift(damage))
 	_records.append({
 		"node": unit_node,
 		"anchor": unit_node.global_position,
@@ -172,7 +180,7 @@ func push(unit_node: Node2D, sprite: Sprite2D, damage: int, color_index: int) ->
 		"color_index": color_index,
 		"color": _palette_color(color_index),
 		# rand()%33 − 16 / rand()%25 − 12（sub_433F04 的 PUSH 0x21 / PUSH 0x19）
-		"x_off": _rng.randi_range(0, X_JITTER - 1) + X_JITTER_BIAS,
+		"x_off": x_offset,
 		"y_off": _rng.randi_range(0, Y_JITTER - 1) + Y_JITTER_BIAS,
 		"index": _burst_index,
 		"wide": _wide_shift(damage),

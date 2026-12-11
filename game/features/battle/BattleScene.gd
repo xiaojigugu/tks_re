@@ -3569,7 +3569,7 @@ func _resolve_skill_effects(caster: Dictionary, target: Dictionary, skill: Dicti
 			# 但**只有最后一段的伤害落地**。
 			var extra_hits := int(BattleRules.SKILL_EXTRA_HITS.get(skill_id, 1)) if is_damaging else 0
 			if extra_hits > 1:
-				_queue_popup_event(action_events, action, caster, "%d 段" % extra_hits, Color(1.0, 0.86, 0.5))
+				action["damage_segments"] = extra_hits
 			var pending_damage := 0
 			var pending_hit := false
 			var pending_reflect := false
@@ -4106,7 +4106,7 @@ func _apply_damage(
 ## 伤害是在动作结束后的既有结算点确定，避免预滚动改变原版 RNG 顺序；
 ## 后续再把同一事件表接到受击/状态动作的逐帧时序。
 func _popup_damage(target: Dictionary, damage: int, action: Dictionary) -> void:
-	var segment_count := GameData.action_event_frames(action).size() if not action.is_empty() else 1
+	var segment_count := maxi(int(action.get("damage_segments", 1)), GameData.action_event_frames(action).size())
 	var parts: Array = GameData.split_action_damage(damage, segment_count)
 	# 分段值全部走原版飘字队列：同一次结算内连续入队，
 	# 队列序号参与 X 偏移（0x433DD0 `ADD AX,word ptr [EBP-0x4]`）自然错开，
@@ -4116,7 +4116,7 @@ func _popup_damage(target: Dictionary, damage: int, action: Dictionary) -> void:
 
 func _queue_damage_events(action_events: Array, action: Dictionary, target: Dictionary, damage: int) -> void:
 	var event_frames := GameData.action_event_frames(action)
-	var segment_count := maxi(1, event_frames.size())
+	var segment_count := maxi(int(action.get("damage_segments", 1)), event_frames.size())
 	var parts: Array = GameData.split_action_damage(damage, segment_count)
 	# 原版 4400DC 在一次结算里连续入队所有分段（0x441CBE~0x441D48 的循环），
 	# 队列序号 0,1,2… 直接加到 X 上（433DD0 `ADD AX,[EBP-4]`），形成横向递进；
@@ -5960,6 +5960,14 @@ func _popup(
 			origin = top + Vector2(
 				BattleFloatText.LEFT_SHIFT - BattleFloatText.ORIGIN_TO_UNIT_X
 				- float(text.length()) * 12.0, -30.0 + vertical_offset)
+	var lane := 0
+	for child in hud_root.get_children():
+		if child is BattleFloatText and child != label and not child.is_queued_for_deletion() \
+				and child.get_meta("popup_unit", 0) == unit["node"].get_instance_id():
+			lane = maxi(lane, int(child.get_meta("popup_lane", 0)) + 1)
+	label.set_meta("popup_unit", unit["node"].get_instance_id())
+	label.set_meta("popup_lane", lane)
+	origin.y -= float(lane) * (BattleFloatText.LABEL_HEIGHT + 55.0 + 8.0)
 	label.play(_font, text, color, origin)
 	return label
 
