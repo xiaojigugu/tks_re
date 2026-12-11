@@ -68,6 +68,22 @@ func _run() -> void:
 			_check("wolf_soul_hit", int(record.get("hit", 0)), 1)
 	_check("wolf_soul_present", soul_found)
 
+	# ---- 5. 书籍说明补出 use_learn 的实际功效 ----
+	_check("miaogu_lists_tubeng",
+		GameData.item_description(208).contains("可开启学习：土崩术"))
+	_check("taishi_lists_fire_flood",
+		GameData.item_description(209).contains("可开启学习：火焰术、洪水术"))
+	_check("taiping_lists_wind_log",
+		GameData.item_description(211).contains("可开启学习：狂风术、滚木术"))
+	_check("dunjia_lists_fangshu",
+		GameData.item_description(214).contains("可开启学习：瀚力术、迟缓术"))
+	_check("wuqinxi_lists_skill",
+		GameData.item_description(8013).contains("可开启学习：五禽功"))
+	_check("daowang_lists_actual_skill",
+		GameData.item_description(227).contains("可开启学习：赤血"))
+	_check("shouyuan_lists_skill",
+		GameData.item_description(236).contains("可开启学习：降兽击"))
+
 func _check(label: String, actual: Variant, expected: Variant = true) -> void:
 	checks += 1
 	if actual != expected:

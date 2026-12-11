@@ -599,7 +599,27 @@ func item_description(item_id: int) -> String:
 	if ITEM_DESCRIPTION_FIXES.has(item_id):
 		var fix: Array = ITEM_DESCRIPTION_FIXES[item_id]
 		text = text.replace(String(fix[0]), String(fix[1]))
+	var learn_names := _item_learn_names(record)
+	if not learn_names.is_empty():
+		text += "\n可开启学习：" + "、".join(learn_names)
 	return text
+
+## 原版书籍/魂石只写了背景文案，没有把 use_learn1/2 指向的技能写进说明。
+## 展示层补出实际功效，原始文本与字段保持不变。
+func _item_learn_names(record: Dictionary) -> Array[String]:
+	var names: Array[String] = []
+	var seen: Dictionary = {}
+	for key in ["use_learn1", "use_learn2"]:
+		var skill_id := int(record.get(key, 0))
+		if skill_id <= 0 or seen.has(skill_id):
+			continue
+		seen[skill_id] = true
+		# 原版技能名带排版空格（如“土 崩 术”），说明里按正常词形显示。
+		var name := String(skill_display_name(skill_id)).replace(" ", "")
+		if name.is_empty() or name == "未知技能":
+			continue
+		names.append(name)
+	return names
 
 ## 物品附加属性（「隐藏属性」）的展示文本：只保留原版描述里没写到的项，
 ## 由菜单在独立的「附加属性」格里显示，不挤占原版描述框。
