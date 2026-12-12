@@ -1259,6 +1259,15 @@ func ui_modal_open() -> bool:
 		return true
 	return false
 
+## 右键/Tab 与移动端「菜单」按钮的统一开门条件。
+## 不能用 vm_scripts 是否为空：End(0) 环境脚本每拍重跑，城镇和野外会常驻 VM，
+## 用它会永久挡住菜单；玩家是否可操作由 player_act/input_locked 决定。
+func can_open_menu() -> bool:
+	if player == null:
+		return false
+	return player_act and not input_locked and not ui_modal_open() \
+		and not (dialogue != null and dialogue.visible)
+
 func _handle_player_movement(delta: float) -> void:
 	# SetWalk的busy位由实体逻辑拍推进，手动输入不能抢写位置或站立帧。
 	if player.record.busy:

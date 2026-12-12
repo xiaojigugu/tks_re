@@ -311,7 +311,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if current_map == null or not is_instance_valid(current_map):
 		return
-	if not current_map.vm_scripts.is_empty():
+	if not current_map.can_open_menu():
 		return
 	var wants_menu := false
 	if event is InputEventMouseButton:
