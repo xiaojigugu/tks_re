@@ -154,36 +154,177 @@ func draw_centered_text(canvas: CanvasItem, text_value: String, center: Vector2,
 
 func draw_wrapped(canvas: CanvasItem, text_value: String, position: Vector2,
 		max_width: float, size: int, color: Color = INK_SOFT,
-		role: String = "body", max_lines: int = 8) -> void:
+		role: String = "body", max_lines: int = 8,
+		loose: float = 0.0) -> void:
 	var active_font := font(role)
 	if active_font == null:
 		return
-	var lines := wrapped_lines(text_value, max_width, size)
+	var lines := wrapped_lines(text_value, max_width, size, loose)
 	var visible_lines := mini(max_lines, lines.size())
 	for index in visible_lines:
 		draw_text(canvas, lines[index],
 			position + Vector2(0, line_height(size) * index),
 			size, color, role)
 
+## 行首禁则字符：句读、右引号、右括号不能出现在行首（「，铸造者不明」这种断行很难看）。
+const NO_LINE_START := "，。、；：？！）』」】》〉…·%,.;:?!)]}"
+
+## 可以在其后断行的分隔符：数字串要整段挪行时，退到这些字符后面再断。
+const LINE_SEPARATORS := "，、；：。！？,;:"
+
+## 原版说明文字是固定宽度折好的：一行约 24 字，句读经常被折到下一行开头
+## （如「，乃三阴奇毒之一。」「』，而被命名为…」）。这是排版机折行的残留，
+## 不是作者写的分段。在自己的宽度里重排时把它接回上一段，避免行首标点。
+##
+## 另外六无玄冥石(549)的属性段被折成「…命中＋20」+「　　　闪避＋20、…」：
+## 缩进的那行是同一段属性列表的续行，原版换行时省掉了「、」。
+func _reflow_paragraphs(text_value: String) -> Array[String]:
+	var paragraphs: Array[String] = []
+	for paragraph in text_value.split("\n"):
+		var text_line := paragraph
+		var indented := false
+		if not text_line.is_empty() and (text_line.substr(0, 1) == "　"
+				or text_line.substr(0, 1) == " "):
+			indented = true
+			text_line = text_line.lstrip("　 ")
+		if text_line.is_empty():
+			continue
+		if not paragraphs.is_empty():
+			var previous := paragraphs[paragraphs.size() - 1]
+			if indented:
+				var joiner := "、" if _ends_with_digit(previous) else ""
+				paragraphs[paragraphs.size() - 1] = previous + joiner + text_line
+				continue
+			if NO_LINE_START.contains(text_line.substr(0, 1)):
+				paragraphs[paragraphs.size() - 1] = previous + text_line
+				continue
+			# 半角数字/字母起头的行也是折行残留（青囊书「…各增加」+「5点。」），接回去。
+			if _starts_with_halfwidth(text_line):
+				paragraphs[paragraphs.size() - 1] = previous + text_line
+				continue
+		paragraphs.append(text_line)
+	return paragraphs
+
+func _ends_with_digit(value: String) -> bool:
+	if value.is_empty():
+		return false
+	var code := value.unicode_at(value.length() - 1)
+	return code >= 0x30 and code <= 0x39
+
+func _starts_with_halfwidth(value: String) -> bool:
+	if value.is_empty():
+		return false
+	var code := value.unicode_at(0)
+	return code >= 0x21 and code <= 0x7E
+
+func _is_word_char(code: int) -> bool:
+	return (code >= 0x30 and code <= 0x39) or (code >= 0x41 and code <= 0x5A) \
+		or (code >= 0x61 and code <= 0x7A)
+
+## 全角加号、斜杠、百分号这类连接符，要和后面的数字粘在一起走。
+func _is_number_joiner(code: int) -> bool:
+	return code == 0xFF0B or code == 0x002D or code == 0x005F or code == 0x002F \
+		or code == 0x002E or code == 0x0025
+
+## 断行时要整体挪到下一行的尾巴：数字串连着前面的「＋」（「防御＋20」不能
+## 拆成「防御＋2」/「0、命中＋20」）。没有数字串就只带走最后一个字。
+func _carry_tail(line_text: String) -> String:
+	var index := line_text.length()
+	var tail := ""
+	while index > 0 and _is_word_char(line_text.unicode_at(index - 1)):
+		index -= 1
+		tail = line_text.substr(index, 1) + tail
+	if not tail.is_empty() and index > 0 \
+			and _is_number_joiner(line_text.unicode_at(index - 1)):
+		index -= 1
+		tail = line_text.substr(index, 1) + tail
+	if tail.is_empty() and index > 0:
+		tail = line_text.substr(index - 1, 1)
+	return tail
+
+## loose：允许超出 max_width 的像素数（排版时给「差 1px 就换行」留余量）。
 func wrapped_lines(text_value: String, max_width: float,
-		size: int) -> Array[String]:
+		size: int, loose: float = 0.0) -> Array[String]:
 	var active_font := font("body")
 	if active_font == null:
 		return []
 	var lines: Array[String] = []
-	for paragraph in text_value.split("\n"):
+	for paragraph in _reflow_paragraphs(text_value):
 		var line := ""
-		for character in paragraph:
+		var count := paragraph.length()
+		for index in count:
+			var character := paragraph.substr(index, 1)
 			var candidate := line + character
 			var width := active_font.get_string_size(candidate,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			if width > max_width and not line.is_empty():
-				lines.append(line)
-				line = character
+			if width > max_width + loose and not line.is_empty():
+				# 行首禁则：标点不能起头，把上一行末字连同它后面已经排着的
+				# 行末标点一起带到下一行（「…命薄』，」这类连续标点要整串带走）。
+				# 数字/加号同样不能起头（「防御＋20」不能拆成「防御＋2」/「0、」）。
+				var next := paragraph.substr(index + 1, 1) if index + 1 < count else ""
+				var bad_start := NO_LINE_START.contains(character) \
+					or _is_word_char(character.unicode_at(0)) \
+					or _is_number_joiner(character.unicode_at(0))
+				# 「闪避＋20」里的「避」被折走会让词断成两截：后面紧跟＋数字时
+				# 退到最近的分隔符后面冲断，整条「闪避＋20、」一起走。
+				if not bad_start and not next.is_empty() \
+						and _is_number_joiner(next.unicode_at(0)):
+					var cut := _last_separator(line)
+					if cut >= 0 and cut + 1 < line.length():
+						lines.append(line.substr(0, cut + 1))
+						line = line.substr(cut + 1) + character
+						continue
+				if bad_start and line.length() > 1:
+					var carried := character
+					while line.length() > 1 and NO_LINE_START.contains(
+							line.substr(line.length() - 1, 1)):
+						carried = line.substr(line.length() - 1, 1) + carried
+						line = line.substr(0, line.length() - 1)
+					var tail := _number_tail(line) if _is_number_joiner(
+						character.unicode_at(0)) or _is_word_char(
+						character.unicode_at(0)) else _break_tail(line)
+					carried = tail + carried
+					line = line.substr(0, line.length() - tail.length())
+					if not line.is_empty():
+						lines.append(line)
+					line = carried
+				else:
+					lines.append(line)
+					line = character
 			else:
 				line = candidate
 		lines.append(line)
 	return lines
+
+## 行内最后一个分隔符的位置（用于「退到标点后面断行」），没有就返回 -1。
+func _last_separator(line_text: String) -> int:
+	for index in range(line_text.length() - 1, -1, -1):
+		if LINE_SEPARATORS.contains(line_text.substr(index, 1)):
+			return index
+	return -1
+
+## 数字/加号落到行首时整段归位的尾巴：退到最近的分隔符后面，让
+## 「防御＋20、」这种属性项整体挪到下一行，而不是从中间拆开。
+func _number_tail(line_text: String) -> String:
+	var cut := _last_separator(line_text)
+	if cut >= 0 and cut + 1 < line_text.length():
+		return line_text.substr(cut + 1)
+	return _carry_tail(line_text)
+
+## 断行时整段挪到下一行的尾巴。数字串（含前面的「＋」）连成一个单位，
+## 挪动时退到最近的分隔符后面，让「防御＋20」整段一起走。
+func _break_tail(line_text: String) -> String:
+	var tail := _carry_tail(line_text)
+	if not _ends_with_digit(tail) and not (not tail.is_empty()
+			and _is_number_joiner(tail.unicode_at(0))):
+		return tail
+	var cut := -1
+	for index in line_text.length():
+		if LINE_SEPARATORS.contains(line_text.substr(index, 1)):
+			cut = index
+	if cut >= 0 and cut + 1 < line_text.length():
+		return line_text.substr(cut + 1)
+	return tail
 
 func draw_wrapped_window(canvas: CanvasItem, text_value: String,
 		position: Vector2, max_width: float, size: int, color: Color,

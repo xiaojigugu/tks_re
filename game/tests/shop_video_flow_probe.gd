@@ -32,6 +32,13 @@ func _mouse_button(point: Vector2, pressed: bool) -> void:
 	get_viewport().push_input(mouse, true)
 	await _frames()
 
+func _pointer(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	get_viewport().push_input(motion, true)
+	await _frames()
+
 func _capture(label: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -97,13 +104,25 @@ func _ready() -> void:
 			and report.items[0].quantities.size() == 3 and report.total == _shop._total,
 			"pilot exposes visible rows and row quantity targets category %d" % category)
 		await _capture("category_%d_order" % category)
-		await _mouse_button(Vector2(400, 117), true)
-		_check(_shop._detail_item == first and _shop.visible,
-			"right held on row opens description category %d" % category)
+		# 说明窗跟随悬停：指针移到哪一行，右侧说明就换成该行货品，不再需要按住右键。
+		var row_center := Vector2(300,
+			ShopUI.PAINTED_ROW_TOP + 12)
+		await _pointer(row_center)
+		_check(_shop._selected_item == first and _shop.visible
+			and int(_shop.inspect_state(false).get("detail_item", -1)) == first,
+			"hover shows the row description category %d" % category)
 		await _capture("category_%d_description" % category)
-		await _mouse_button(Vector2(400, 117), false)
-		_check(_shop._detail_item == -1 and _shop.visible,
-			"right release closes description category %d" % category)
+		if _shop._visible_items().size() > 1:
+			var second_row := int(_shop._visible_items()[1])
+			await _pointer(row_center + Vector2(0, ShopUI.PAINTED_ROW_STEP))
+			_check(_shop._selected_item == second_row
+				and int(_shop.inspect_state(false).get("detail_item", -1)) == second_row,
+				"description follows the hovered row category %d" % category)
+			await _pointer(row_center)
+		await _mouse_button(row_center, true)
+		await _mouse_button(row_center, false)
+		_check(_shop.visible and _shop._selected_item == first,
+			"right button on a row no longer gates the description category %d" % category)
 		if _shop._tabs.size() == 2:
 			await _click(Vector2(318, 65))
 			var second := int(_shop._visible_items()[0])

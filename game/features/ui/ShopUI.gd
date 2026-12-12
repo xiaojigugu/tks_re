@@ -44,7 +44,6 @@ var _stock_items: Array[int] = []
 var _stock_cache: Dictionary = {}
 var _pending: Dictionary = {}
 var _total := 0
-var _detail_item := -1
 var _hover := Vector2.ZERO
 var _active := false
 var _revision := 0
@@ -66,7 +65,6 @@ func open(shop_id: int, category: int, extra: int = 0) -> void:
 	_mode = 0
 	_tab = 0
 	_page = 0
-	_detail_item = -1
 	_pending.clear()
 	_total = 0
 	_refresh_stock()
@@ -164,7 +162,6 @@ func _rebuild() -> void:
 	var rows := _visible_items()
 	_selected_index = 0 if not rows.is_empty() else -1
 	_selected_item = rows[0] if not rows.is_empty() else -1
-	_detail_item = -1
 	_changed()
 
 func _changed() -> void:
@@ -256,7 +253,6 @@ func _close() -> void:
 	_active = false
 	_pending.clear()
 	_total = 0
-	_detail_item = -1
 	hide()
 	closed.emit()
 
@@ -278,26 +274,19 @@ func _gui_input(event: InputEvent) -> void:
 		_hover = event.position
 		var row := _row_at(_hover)
 		if row >= 0 and row != _selected_index:
+			# 说明窗跟着悬停走：选中行就是说明窗里的那一件。
 			_select_index(row)
-		if _detail_item >= 0:
-			queue_redraw()
 		accept_event()
 	elif event is InputEventMouseButton:
 		_hover = event.position
 		var row := _row_at(_hover)
-		if row >= 0:
+		if row >= 0 and row != _selected_index:
 			_select_index(row)
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			if event.pressed:
-				if row >= 0:
-					_detail_item = _selected_item
-					_changed()
-				else:
-					_close()
-			else:
-				_detail_item = -1
-				_changed()
-		elif event.pressed and _detail_item < 0:
+			# 货品说明已经随悬停常驻，右键只保留原版在货单外「离开商店」的含义。
+			if event.pressed and row < 0:
+				_close()
+		elif event.pressed:
 			match event.button_index:
 				MOUSE_BUTTON_LEFT:
 					_left_click(_hover, row)
@@ -406,12 +395,13 @@ func _draw_legacy() -> void:
 		_blit(22, 380, 53)
 	_draw_rows()
 	_draw_roster()
-	if _detail_item >= 0:
+	var note_item := _selected_item
+	if note_item >= 0:
 		var box_y := _hover.y + 31
 		if box_y > 360:
 			box_y -= 170
 		_blit(158, 252, box_y)
-		MenuFont.draw_wrapped(self, GameData.item_description(_detail_item),
+		MenuFont.draw_wrapped(self, GameData.item_description(note_item),
 			262, box_y + 8, 350, 16, MenuFont.palette(16), box_y + 111)
 
 func _draw_handpainted() -> void:
@@ -455,8 +445,16 @@ func _draw_handpainted() -> void:
 
 	_paint_text("货 品", Vector2(159, 127), 10, HandpaintedUI.INK_SOFT, "body")
 	_paint_text("单 价", Vector2(328, 127), 10, HandpaintedUI.INK_SOFT, "body")
-	_paint_text("库 存", Vector2(378, 127), 10, HandpaintedUI.INK_SOFT, "body")
-	_paint_text("数 量", Vector2(414, 127), 10, HandpaintedUI.INK_SOFT, "body")
+	# 原版商店不列库存：这一列是「这件货已经选了多少」，与下方一/五/全数量章对应。
+	# 页眉与数字同为右对齐（右缘 385），别让「数 量」压在数量章上。
+	var qty_header := "数 量"
+	var qty_header_x := 378.0
+	var body_font: Font = _sprites.handpainted.font("body")
+	if body_font != null:
+		qty_header_x = 385.0 - body_font.get_string_size(qty_header,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	_paint_text(qty_header, Vector2(qty_header_x, 127), 10,
+		HandpaintedUI.INK_SOFT, "body")
 	_draw_handpainted_rows()
 	_draw_handpainted_shop_note()
 
@@ -499,11 +497,17 @@ func _draw_handpainted_rows() -> void:
 			12, color, "title", selected)
 		_paint_row_text("%d" % _unit_price(item_id), 328, row_center_y,
 			10, HandpaintedUI.INK_SOFT, "number", selected)
-		var count := maxi(0, 99 - GameState.item_count(item_id)
-			- int(_pending.get(item_id, 0))) if _mode == 0 else maxi(
-			0, GameState.item_count(item_id) - int(_pending.get(item_id, 0)))
-		_paint_row_text("%d" % count, 378, row_center_y,
-			10, HandpaintedUI.INK_SOFT, "number", selected)
+		# 已选数量右对齐到 385，两位数（最多 99）也不会压到一/五/全三枚数量章。
+		var count := int(_pending.get(item_id, 0))
+		var count_text := "%d" % count
+		var count_x := 378.0
+		var number_font: Font = _sprites.handpainted.font("number")
+		if number_font != null:
+			count_x = 385.0 - number_font.get_string_size(count_text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		_paint_row_text(count_text, count_x, row_center_y, 10,
+			HandpaintedUI.CINNABAR if count > 0 else HandpaintedUI.INK_SOFT,
+			"number", selected)
 		for index in QUANTITIES.size():
 			_paint_asset(["qty_1", "qty_5", "qty_all"][index],
 				Rect2(PAINTED_QUANTITY_X[index], row_center_y - 11, 22, 22),
@@ -514,30 +518,33 @@ func _draw_handpainted_rows() -> void:
 		_paint_arrow(Vector2(337, 106), 1)
 
 func _draw_handpainted_shop_note() -> void:
-	_paint_nine("shop_detail_note", Rect2(461, 120, 143, 220), 38)
-	var item_id := _detail_item
+	_paint_nine("shop_detail_note", Rect2(461, 120, 143, 252), 38)
+	var item_id := _selected_item
 	if item_id < 0:
-		_paint_text("按住右键", Vector2(472, 145), 13,
+		_paint_text("此栏暂无货品", Vector2(472, 145), 13,
 			HandpaintedUI.INK_SOFT, "title")
-		_paint_text("查看货品说明", Vector2(472, 163), 10,
-			HandpaintedUI.INK_SOFT, "body")
 		return
 	_paint_text(GameData.item_name(item_id), Vector2(472, 145), 14,
 		HandpaintedUI.INK, "title", true)
 	var tab_code := int(_tabs[_tab])
 	_paint_text("%s  ·  %s" % [
-			SHOP_TAB_LABELS[clampi(tab_code, 0, SHOP_TAB_LABELS.size() - 1)],
+			String(SHOP_TAB_LABELS[clampi(tab_code, 0,
+				SHOP_TAB_LABELS.size() - 1)]).replace(" ", ""),
 			"购入" if _mode == 0 else "贩卖"],
-		Vector2(472, 160), 10, HandpaintedUI.CINNABAR, "body")
+		Vector2(472, 161), 10, HandpaintedUI.CINNABAR, "body")
+	# 单价原来压在说明下缘，说明一放全就会被挡；挪到页眉第三行，信息不丢。
+	_paint_text("单价 %d 文" % _unit_price(item_id), Vector2(472, 177), 10,
+		HandpaintedUI.INK_SOFT, "body")
 	var icon := int(GameData.item(item_id).get("icon", -1))
 	if icon >= 0:
-		_paint_mu_icon(icon + 130, Rect2(472, 171, 34, 34))
-	_paint_wrapped(GameData.item_description(item_id), Vector2(472, 220),
-		118, 11, HandpaintedUI.INK_SOFT, "body", 5)
-	_paint_text("单价  %d 文" % _unit_price(item_id), Vector2(472, 286),
-		10, HandpaintedUI.CINNABAR, "number")
-	_paint_divider(Vector2(532, 300), 108, 0.7)
-	_paint_text("点数量章加入清单", Vector2(472, 326), 10,
+		_paint_mu_icon(icon + 130, Rect2(556, 143, 32, 32))
+	_paint_divider(Vector2(532, 188), 108, 0.7)
+	# 说明常驻，正文要放得下整段文字：10 号字 124 宽最多 12 行（上古仙人戒指），
+	# 「装备：攻击＋16、命中＋14」这类尾巴正好一行 124，不会被拆成两截。
+	# 末位参数 2.0：允许 2px 松排，「…各增加5点。」正好 125px，差 1px 不该换行。
+	_paint_wrapped(GameData.item_description(item_id), Vector2(472, 200),
+		124, 10, HandpaintedUI.INK_SOFT, "body", 12, 2.0)
+	_paint_text("点数量章加入清单", Vector2(472, 352), 10,
 		HandpaintedUI.CINNABAR, "title")
 
 func _draw_handpainted_shop_roster() -> void:
@@ -607,7 +614,7 @@ func inspect_state(detail: bool) -> Dictionary:
 	var result := {"visible": visible, "id": _shop_id, "category": _category,
 		"mode": _mode, "tab": _tab, "page": _page, "selected_item": _selected_item,
 		"pending": _pending.duplicate(), "total": _total, "revision": _revision,
-		"detail_item": _detail_item}
+		"detail_item": _selected_item}
 	if not detail:
 		return result
 	var rows: Array = []

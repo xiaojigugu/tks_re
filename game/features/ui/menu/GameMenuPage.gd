@@ -215,11 +215,12 @@ func _paint_centered_text(text_value: String, center: Vector2, size: int,
 
 func _paint_wrapped(text_value: String, position: Vector2, max_width: float,
 		size: int, color: Color = HandpaintedUI.INK_SOFT,
-		role: String = "body", max_lines: int = 8) -> void:
+		role: String = "body", max_lines: int = 8,
+		loose: float = 0.0) -> void:
 	if _sprites == null or _sprites.handpainted == null:
 		return
 	_sprites.handpainted.draw_wrapped(self, text_value, position, max_width,
-		size, color, role, max_lines)
+		size, color, role, max_lines, loose)
 
 func _paint_wrapped_window(text_value: String, position: Vector2,
 		max_width: float, size: int, color: Color,
