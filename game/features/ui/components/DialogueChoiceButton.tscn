@@ -4,11 +4,11 @@
 font_names = PackedStringArray("Heiti SC", "Hiragino Sans GB", "PingFang SC", "PingFang TC", "Heiti TC")
 
 [node name="ChoiceButton" type="Button"]
-custom_minimum_size = Vector2(400, 28)
+custom_minimum_size = Vector2(308, 26)
 focus_mode = 2
 alignment = 0
 theme_override_fonts/font = SubResource("Font")
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.93, 0.9, 0.82, 1)
 theme_override_colors/font_hover_color = Color(1, 0.9, 0.62, 1)
 theme_override_colors/font_focus_color = Color(1, 0.9, 0.62, 1)

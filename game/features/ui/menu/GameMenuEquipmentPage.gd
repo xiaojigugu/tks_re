@@ -108,6 +108,9 @@ func _draw_equip() -> void:
 		if selected:
 			_blit(82, 261, 31 * row + 83, 15.0 / 32.0)
 		_text(GameData.item_name(item_id), 265, 31 * row + 85, 2 if selected else 16)
+		var remaining := _data.equipment_remaining(item_id)
+		_text("装备中" if remaining <= 0 else "×%d" % remaining,
+			414, 31 * row + 85, 16, 12)
 
 	if _state.equip_scroll > 0:
 		_blit(21, 426, 42)
@@ -194,6 +197,9 @@ func _draw_equip_handpainted() -> void:
 				Rect2(225, row_center_y - 10, 20, 20))
 		_paint_row_text(GameData.item_name(item_id), 264, row_center_y,
 			12, HandpaintedUI.INK, "title", selected)
+		var remaining := _data.equipment_remaining(item_id)
+		_paint_row_text("装备中" if remaining <= 0 else "×%d" % remaining,
+			424, row_center_y, 9, HandpaintedUI.INK_SOFT, "number")
 
 	if _state.equip_scroll > 0:
 		_paint_arrow(Vector2(452, 101), -1)

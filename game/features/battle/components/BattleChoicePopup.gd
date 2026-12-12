@@ -20,10 +20,10 @@ const ITEM_TITLE_POS := Vector2(-368, 220)
 const ITEM_ICON_POS := Vector2(-414, 227)
 const COUNT_OFFSET := Vector2(-414, 269)
 const SKILL_DESC_POS := Vector2(-408, -23)
-const SKILL_DESC_SIZE := Vector2(300, 192)
+const SKILL_DESC_SIZE := Vector2(300, 200)
 const SKILL_CARD_POS := Vector2(-422, -65)
 const SKILL_TITLE_POS := Vector2(-408, -45)
-const PANEL_BOTTOM_PADDING := 28.0
+const PANEL_BOTTOM_PADDING := 32.0
 
 var _font: Font
 var _painted := HandpaintedUI.new()
@@ -208,7 +208,7 @@ func _draw() -> void:
 		var body_step := _body_line_step()
 		var item_lines := maxi(1,
 			_painted.wrapped_lines(_description.text, item_text_width, 11).size())
-		var item_height := clampf(52.0 + body_step * item_lines, 98.0, 128.0)
+		var item_height := clampf(68.0 + body_step * item_lines, 118.0, 154.0)
 		var item_title_width := _painted.font("heading").get_string_size(
 			_hovered_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var item_width := clampf(72.0 + maxf(item_title_width,
@@ -229,8 +229,8 @@ func _draw() -> void:
 		var body_step := _body_line_step()
 		var skill_lines := maxi(1,
 			_painted.wrapped_lines(_description.text, skill_text_width, 11).size())
-		var skill_height := clampf(64.0 + body_step * skill_lines,
-			90.0, 210.0)
+		var skill_height := clampf(78.0 + body_step * skill_lines,
+			122.0, 236.0)
 		var skill_title_width := _painted.font("heading").get_string_size(
 			_hovered_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var skill_width := clampf(28.0 + maxf(skill_title_width,

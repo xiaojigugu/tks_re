@@ -26,6 +26,14 @@ var _choice_index := 0
 var _name_entry_active := false
 
 const CHOICE_BUTTON_SCENE: PackedScene = preload("res://features/ui/components/DialogueChoiceButton.tscn")
+## 选择项菜单保持紧凑：原版 MenuTalk 是窄列表，不再使用接近全屏的 460×330 面板。
+const CHOICE_PANEL_WIDTH := 340.0
+const CHOICE_PANEL_X := (640.0 - CHOICE_PANEL_WIDTH) * 0.5
+const CHOICE_PANEL_Y := 110.0
+const CHOICE_PANEL_PADDING := 16.0
+const CHOICE_QUESTION_HEIGHT := 44.0
+const CHOICE_ROW_HEIGHT := 30.0
+const CHOICE_MAX_VISIBLE_ROWS := 6
 var _typing := false
 var _type_progress := 0.0
 var _type_total := 0
@@ -150,6 +158,7 @@ func show_choice(text: String, options: Array) -> int:
 		button.focus_entered.connect(_on_choice_focused.bind(i))
 		_choice_list.add_child(button)
 		_choice_buttons.append(button)
+	_layout_choice_panel()
 	_choice_index = clampi(_choice_index, 0, maxi(0, _choice_buttons.size() - 1))
 	_focus_choice()
 	var result: int = await choice_selected
@@ -158,6 +167,28 @@ func show_choice(text: String, options: Array) -> int:
 	_panel.visible = true
 	hide()
 	return result
+
+func _layout_choice_panel() -> void:
+	var question_visible := not _choice_question.text.strip_edges().is_empty()
+	var question_height := CHOICE_QUESTION_HEIGHT if question_visible else 0.0
+	var visible_rows := clampi(_choice_buttons.size(), 1, CHOICE_MAX_VISIBLE_ROWS)
+	var list_height := visible_rows * CHOICE_ROW_HEIGHT
+	_choice_panel.position = Vector2(CHOICE_PANEL_X, CHOICE_PANEL_Y)
+	_choice_panel.size = Vector2(CHOICE_PANEL_WIDTH,
+		CHOICE_PANEL_PADDING * 2.0 + question_height + list_height)
+	_choice_question.position = Vector2(CHOICE_PANEL_PADDING, 12)
+	_choice_question.size = Vector2(
+		CHOICE_PANEL_WIDTH - CHOICE_PANEL_PADDING * 2.0, question_height)
+	_choice_scroll.position = Vector2(
+		CHOICE_PANEL_PADDING - 2.0, 12.0 + question_height)
+	_choice_scroll.size = Vector2(
+		CHOICE_PANEL_WIDTH - CHOICE_PANEL_PADDING * 2.0 + 4.0, list_height)
+	_choice_list.custom_minimum_size = Vector2(
+		CHOICE_PANEL_WIDTH - CHOICE_PANEL_PADDING * 2.0, 0)
+	for button in _choice_buttons:
+		button.custom_minimum_size = Vector2(
+			CHOICE_PANEL_WIDTH - CHOICE_PANEL_PADDING * 2.0, CHOICE_ROW_HEIGHT - 4.0)
+		button.add_theme_font_size_override("font_size", 14)
 
 func _focus_choice() -> void:
 	for i in _choice_buttons.size():

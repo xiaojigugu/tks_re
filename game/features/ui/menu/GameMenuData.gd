@@ -101,6 +101,11 @@ func inventory_rows(category: int) -> Array:
 	rows.sort()
 	return rows
 
+## 装备页右侧数量：只表示背包里还可分配给其他角色的剩余件数。
+## 当前角色自己穿着的那一件会在候选列表里出现，但剩余件数为 0。
+func equipment_remaining(item_id: int) -> int:
+	return GameState.item_count(item_id)
+
 func equip_candidates(category: int) -> Array:
 	if _state.selected_is_pet:
 		return _pet_equip_candidates(category)
@@ -173,7 +178,9 @@ func team_members() -> Array:
 	return result
 
 ## 原版 sub_41A7A8：Note 数组 1000 项，值 1=记事、2=功绩；
-## 列表序号 i 直接对应 TKT 段首 11201 / 11401 + i（见 text_and_save_system.md 分段）。
+## 记事从 TKT 11201 起、功绩从 11401 起，因此两种类型都以 11201 为基址：
+## Note(i,1) 对应 11201+i（i=0..），Note(i,2) 对应 11201+i（i>=200）。
+## 原版不会把功绩再叠加一次 11401，否则会读到 11601 之后的错误文本。
 
 func journal_entries(kind: int) -> Array:
 	var records: Array = []
@@ -183,7 +190,7 @@ func journal_entries(kind: int) -> Array:
 			continue
 		if int(mapping[key]) != kind:
 			continue
-		records.append({"id": int(key), "text_id": (11201 if kind == 1 else 11401) + int(key)})
+		records.append({"id": int(key), "text_id": 11201 + int(key)})
 	records.sort_custom(func(a, b): return int(a["id"]) < int(b["id"]))
 	return records
 

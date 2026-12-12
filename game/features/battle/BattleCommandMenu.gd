@@ -10,6 +10,9 @@ const BATTLE_FONT := preload("res://features/ui/BattleBitmapFont.gd")
 const MENU_POSITION := Vector2(434, 129)
 const MENU_WIDTH := 136.0
 const ROW_HEIGHT := 28
+## 原版 43989B/439C4A 的顶/底边各 10px；手绘木牌保留同样的上沿，
+## 底部再留出 28px 让木牌边缘和行底之间有完整收口。
+const PANEL_TOP_PADDING := 10.0
 const PANEL_BOTTOM_PADDING := 28.0
 const LABEL_COLUMN_WIDTH := 52.0
 ## 行内两列的**局部**左上角（相对按钮，按钮 = 整条行矩形）。
@@ -108,8 +111,9 @@ func _draw_panel(rect: Rect2) -> void:
 	_panel.size = rect.size
 	_panel.visible = true
 	_painted_board.visible = true
-	_painted_board.position = Vector2.ZERO
-	_painted_board.size = rect.size + Vector2(0, PANEL_BOTTOM_PADDING)
+	_painted_board.position = Vector2(0, -PANEL_TOP_PADDING)
+	_painted_board.size = rect.size + Vector2(
+		0, PANEL_TOP_PADDING + PANEL_BOTTOM_PADDING)
 	_painted_selection.visible = false
 	_backdrop.visible = false
 	_backdrop.update_layout(int(rect.size.y / ROW_HEIGHT))

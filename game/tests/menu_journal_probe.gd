@@ -29,6 +29,14 @@ func _ready() -> void:
 	GameState.notes = {}
 	for index in 7:
 		GameState.notes[index] = 1
+	GameState.notes[200] = 2
+	var journal := GameMenuData.new(GameMenuState.new())
+	var notes: Array = journal.journal_entries(1)
+	var merits: Array = journal.journal_entries(2)
+	_check(not notes.is_empty() and int(notes[0]["text_id"]) == 11201,
+		"note id 0 maps to TKT 11201")
+	_check(merits.size() == 1 and int(merits[0]["text_id"]) == 11401,
+		"merit id 200 maps to TKT 11401")
 	var menu: GameMenu = MENU_SCENE.instantiate()
 	add_child(menu)
 	await get_tree().process_frame

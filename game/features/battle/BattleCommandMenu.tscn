@@ -29,7 +29,7 @@ offset_bottom = 168.0
 mouse_filter = 2
 texture = ExtResource("3_board")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
 texture_filter = 1
 
 [node name="PaintedSelection" type="TextureRect" parent="Panel"]
@@ -40,7 +40,7 @@ offset_bottom = 28.0
 mouse_filter = 2
 texture = ExtResource("4_smear")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
 texture_filter = 1
 
 [node name="Backdrop" parent="Panel" instance=ExtResource("2")]

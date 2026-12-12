@@ -77,23 +77,19 @@ func open(shop_id: int, category: int, extra: int = 0) -> void:
 
 func _refresh_stock() -> void:
 	var now := Time.get_ticks_msec()
+	var stock_attribute := _stock_attribute()
 	var cached: Dictionary = _stock_cache.get(_category, {})
 	if int(cached.get("shop_id", -1)) == _shop_id \
+			and int(cached.get("stock_attribute", -1)) == stock_attribute \
 			and now - int(cached.get("time", 0)) <= STOCK_MSEC:
 		_stock_items.assign(cached.get("items", []))
 		return
-	var stock_attribute := 0
-	for party_id in GameState.party:
-		var member := GameState.character(int(party_id))
-		if _category == 0:
-			stock_attribute += int(member.get("medicine", 0))
-		else:
-			stock_attribute = maxi(stock_attribute, int(member.get("luk", 0)))
-	if _category == 0:
-		stock_attribute = mini(stock_attribute, 100)
-	# 4244CC 给 condition=1 的记录各投一次 0..49999，保留最小五项。
+	# 4244CC 的 stock_attribute 来自队伍：药品店按医术合计，其余店按最高幸运。
+	# 缓存必须把该值算进键里，否则换上幸运装备后十分钟内仍会复用旧货单。
+	_stock_items.clear()
 	var lottery: Array[Dictionary] = []
 	var available: Dictionary = {}
+	# 4244CC 给 condition=1 的记录各投一次 0..49999，保留最小五项。
 	for record in GameData.shop_records:
 		if int(record.get("area_id", -1)) != _category:
 			continue
@@ -121,7 +117,6 @@ func _refresh_stock() -> void:
 			available[item_id] = true
 	for entry in lottery:
 		available[int(entry.id)] = true
-	_stock_items.clear()
 	for record in GameData.shop_records:
 		if int(record.get("area_id", -1)) != _category:
 			continue
@@ -129,8 +124,24 @@ func _refresh_stock() -> void:
 		var item_id := int(item.get("item_id", -1))
 		if available.has(item_id) and not _stock_items.has(item_id):
 			_stock_items.append(item_id)
-	_stock_cache[_category] = {"shop_id": _shop_id, "time": now,
-		"items": _stock_items.duplicate()}
+	_stock_cache[_category] = {
+		"shop_id": _shop_id,
+		"time": now,
+		"stock_attribute": stock_attribute,
+		"items": _stock_items.duplicate(),
+	}
+
+func _stock_attribute() -> int:
+	var stock_attribute := 0
+	for party_id in GameState.party:
+		var member := GameState.character(int(party_id))
+		if _category == 0:
+			stock_attribute += int(member.get("medicine", 0))
+		else:
+			stock_attribute = maxi(stock_attribute, int(member.get("luk", 0)))
+	if _category == 0:
+		stock_attribute = mini(stock_attribute, 100)
+	return stock_attribute
 
 func _current_items() -> Array[int]:
 	var tab_code := int(_tabs[_tab])

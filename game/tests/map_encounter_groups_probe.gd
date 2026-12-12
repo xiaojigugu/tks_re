@@ -6,6 +6,10 @@ const TARGETS := {
 	1747: [[170, 15], [171, 22], [94, 24]],
 	1764: [[109, 15], [101, 22], [98, 26]],
 	1768: [[202, 5], [211, 12], [95, 14]],
+	# 象兵三档：低级 10%、11 级档 25%、21 级固定等级档 25%。
+	1733: [[195, 10]],
+	1891: [[196, 25]],
+	1892: [[197, 25]],
 }
 
 class BattleReceipt extends Control:
@@ -76,8 +80,10 @@ func _ready() -> void:
 		map._player_moved_this_tick = false
 		var groups := zone.record.encounter_groups()
 		for index in 3:
-			_check(groups[index].battle_id == TARGETS[zone_id][index][0] \
-				and groups[index].threshold == TARGETS[zone_id][index][1],
+			var target_pairs: Array = TARGETS[zone_id]
+			var pair: Array = target_pairs[index] if index < target_pairs.size() else [0, 0]
+			_check(groups[index].battle_id == int(pair[0]) \
+				and groups[index].threshold == int(pair[1]),
 				"literal beast-zone data %d group %d" % [zone_id, index])
 		var seen: Dictionary = {}
 		for seed_value in range(1, 129):
